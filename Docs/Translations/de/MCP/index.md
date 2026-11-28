@@ -21,6 +21,7 @@ Eine aktivierte Agent-Version mit folgenden Eigenschaften erstellen:
 - `PROTOTYPE_CLASS`: `axenox/genai/AI/Agents/McpServer.php`
 - keine Datenverbindung
 - eine exakte semantische Version, beispielsweise `0.1.0`
+- optionales Markdown im Feld **Instructions** der Version, das als MCP-Serveranweisungen gesendet wird
 - direkte `tools` in `CONFIG_UXON`, zugeordnete Skills oder beides
 
 Zum Beispiel:
@@ -47,6 +48,10 @@ Der Start-Scope löst die Versionsbedingung einmalig auf. Jeder registrierte Too
 diesen exakten Selektor und erstellt den Endpoint in einem frischen, mit dem Betriebssystembenutzer
 authentifizierten Workbench-Scope neu. Nach Änderungen an Tools, Skills, Skill-Zuordnungen oder der
 Endpoint-Konfiguration muss der MCP-Prozess neu gestartet werden.
+
+Die Anweisungen des Endpoints werden unverändert gesendet; Platzhalter werden nicht aufgelöst.
+Tragen Sie nur Hinweise ein, die verbundene Clients sehen dürfen. Die Clients entscheiden, wie
+sie die Anweisungen verwenden.
 
 ## Konversationsprotokoll und Gruppierung
 

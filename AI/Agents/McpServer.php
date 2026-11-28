@@ -8,7 +8,8 @@ use exface\Core\Exceptions\InvalidArgumentException;
 /**
  * Exposes explicitly configured AI tools as an MCP endpoint without using an LLM.
  *
- * Configure tools directly or assign skills. Skill instructions, prompt-dependent concepts and
+ * Write server-wide guidance in the endpoint version's Instructions field and configure tools
+ * directly or assign skills. Skill instructions, prompt-dependent concepts and
  * model connections are not used. Calls are logged as MCP sessions, not external AI chats.
  * Use session grouping by default; user grouping can mix separate clients and chats.
  *
@@ -32,11 +33,41 @@ use exface\Core\Exceptions\InvalidArgumentException;
  */
 class McpServer extends AbstractAiTaskHandler implements AiTaskHandlerWithoutConnectionInterface
 {
+    private ?string $instructions = null;
+
     private int $conversationInactivityTimeoutSeconds = 300;
 
     private string $conversationGroupingScope = 'session';
 
     private bool $devmode = false;
+
+    /**
+     * Share static Markdown guidance with MCP clients.
+     * 
+     * Write this guidance in the endpoint version's Instructions field. Placeholders are not
+     * rendered, so write standalone guidance that is safe to share with connected clients.
+     * 
+     * @uxon-property instructions
+     * @uxon-type string
+     * 
+     * @param string|null $instructions
+     * @return self
+     */
+    protected function setInstructions(?string $instructions) : self
+    {
+        $this->instructions = trim($instructions ?? '') === '' ? null : $instructions;
+        return $this;
+    }
+
+    /**
+     * Returns the static instructions to advertise to clients, if configured.
+     * 
+     * @return string|null
+     */
+    public function getInstructions() : ?string
+    {
+        return $this->instructions;
+    }
 
     /**
      * Exclude this endpoint's new conversations from production statistics during testing.

@@ -80,13 +80,13 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     ) : AiConversationInterface 
     {
         $conversationId = $prompt->getConversationUid();
-        $conversation = static::createConversation($agent, $conversationId, [
+            $conversation = static::createConversation($agent, $conversationId, [
             'TYPE' => AiConversationTypeDataType::AGENT,
             'DEVMODE' => $agent->getDevmode(),
             'CONNECTION' => $agent->getConnection()->getId()
         ]);
         if ($conversationId === null) {
-            $prompt->setConversationUid($conversation->getConversationId());
+        $prompt->setConversationUid($conversation->getConversationId());
         }
 
         return $conversation;
@@ -443,7 +443,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         $ds->dataRead();
         if($ds->isEmpty()){
             throw new AiAgentNotFoundError("Ai Agent '$aliasWithVersion' not found");
-        }
+            }
         
         // Find the best fitting version for the given semantic version constraint
         $versionCol = $ds->getColumns()->get('VERSION');
@@ -474,9 +474,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         // Add required props from the data row
         $uxon->setProperty('name', $agentRow['AI_AGENT__NAME']);
         $uxon->setProperty('alias', $agentRow['AI_AGENT__ALIAS']);
-        if ($requiresConnection) {
-            $uxon->setProperty('instructions', $agentRow['INSTRUCTIONS']);
-        }
+            $uxon->setProperty('instructions', $agentRow['INSTRUCTIONS'] ?? null);
         
         if ($requiresConnection) {
             $val = $agentRow['DATA_CONNECTION'];

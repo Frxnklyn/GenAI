@@ -21,6 +21,7 @@ Create an enabled agent version with:
 - `PROTOTYPE_CLASS`: `axenox/genai/AI/Agents/McpServer.php`
 - no data connection
 - an exact semantic version such as `0.1.0`
+- optional Markdown in the version's **Instructions** field, advertised as MCP server instructions
 - direct `tools` in `CONFIG_UXON`, assigned skills, or both
 
 For example:
@@ -41,6 +42,8 @@ For example:
 
 Assigned skills contribute their direct and nested tools. MCP does not render skill instructions or
 load prompt-dependent concepts. Direct endpoint tools override same-named skill tools.
+The endpoint's own instructions are sent as written, without placeholder rendering. Include only
+guidance you want connected clients to see. Clients decide how to use it.
 
 The startup scope resolves the version constraint once. Every registered tool handler retains that
 exact selector and recreates the endpoint in a fresh, OS-user-authenticated Workbench scope. Restart

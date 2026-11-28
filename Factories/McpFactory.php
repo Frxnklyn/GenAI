@@ -51,7 +51,7 @@ abstract class McpFactory
                 $handler->getName(),
                 $handler->getVersion(),
                 'Exposes tools configured on the selected ExFace MCP endpoint.'
-            );
+            )->setInstructions($handler->getInstructions());
 
             $bridge = new McpRequestBridge();
             $events = new McpConversationEvents($exactSelector, Uuid::v4()->toRfc4122(), $bridge);

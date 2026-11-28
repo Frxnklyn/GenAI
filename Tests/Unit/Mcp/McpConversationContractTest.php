@@ -100,6 +100,25 @@ class McpConversationContractTest extends TestCase
     }
 
     /**
+     * Verifies MCP instructions are preserved as static Markdown and omitted when blank.
+     *
+     * @return void
+     */
+    public function testInstructionsPreserveMarkdownWithoutRenderingPlaceholders() : void
+    {
+        $handler = (new \ReflectionClass(McpServer::class))->newInstanceWithoutConstructor();
+        $this->assertNull($handler->getInstructions());
+
+        $setter = new \ReflectionMethod(McpServer::class, 'setInstructions');
+        $instructions = "## Tools\n\nRead `[#example#]` before searching.\n";
+        $setter->invoke($handler, $instructions);
+        $this->assertSame($instructions, $handler->getInstructions());
+
+        $setter->invoke($handler, " \n\t");
+        $this->assertNull($handler->getInstructions());
+    }
+
+    /**
      * Verifies invalid timeout is rejected.
      * 
      * @return void
