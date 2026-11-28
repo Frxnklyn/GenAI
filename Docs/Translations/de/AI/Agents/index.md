@@ -18,8 +18,9 @@ konfigurierte Tools bereit, ohne Prompts vorzutäuschen oder eine LLM-Verbindung
 
 Für MCP-Endpunkte `axenox/genai/AI/Agents/McpServer.php` als `PROTOTYPE_CLASS` verwenden. Tools
 können direkt in `CONFIG_UXON` konfiguriert oder durch Skills bereitgestellt werden, die der
-Endpunktversion zugeordnet sind. Skill-Instructions, Skill-Concepts und Modellverbindungen werden
-für diesen Prototyp nicht geladen.
+Endpunktversion zugeordnet sind. Das Feld **Instructions** der Version wird als statisches
+Markdown an MCP-Clients gesendet. Platzhalter werden nicht aufgelöst. Skill-Instructions,
+Skill-Concepts und Modellverbindungen werden nicht geladen.
 
 Die [MCP-Konfigurationsreferenz](../../MCP/index.md#konversationsprotokoll-und-gruppierung) beschreibt
 Konversationsgruppierung, Inaktivitätszeitfenster, Entwicklungsmodus und Chat-IDs von Clients.
@@ -177,10 +178,13 @@ Der Prototyp implementiert das Verhalten in PHP. Das UXON-Modell stellt die konk
 ### Standard-LLM-Verbindung
 
 Setzen Sie `DEFAULT_LLM_CONNECTION` in `axenox.GenAI.config.json` auf den Alias oder die UID einer konfigurierten LLM-Verbindung.
-Die Factory verwendet diese Verbindung nur, wenn der Agent keine konfigurierte Verbindung hat und keine von einer anderen Version erben kann.
-Die Standardverbindung wird nicht in der Agentenversion gespeichert. Ist die Einstellung nicht gesetzt oder leer, bleibt der Agent ohne Verbindung.
-Der Chat kann weiterhin angezeigt werden; erst beim Zugriff auf die Verbindung wird gemeldet, dass sie fehlt.
-Eine ungültige Einstellung führt bereits beim Laden des Agenten zu einem Konfigurationsfehler.
+Beim Laden eines Agenten oder beim Lesen seiner gespeicherten Chats wird keine Verbindung ermittelt oder gespeichert.
+Beim ersten Zugriff verwendet der Agent die Verbindung seiner Version oder, falls dort keine Verbindung
+eingestellt ist, `data_connection_alias` aus seiner UXON-Konfiguration. Fehlen beide Angaben, sucht die
+Factory nach einer Verbindung in einer anderen Version desselben Agenten und speichert eine geerbte
+Verbindung in der ausgewählten Version. Nur wenn keine Verbindung geerbt werden kann, verwendet sie die
+Standardverbindung der App. Diese wird nicht in der Version gespeichert.
+Eine fehlende oder ungültige Standardeinstellung wird erst gemeldet, wenn eine Verbindung benötigt wird.
 Task-Handler, die kein LLM benötigen, ignorieren diese Einstellung.
 
 ## Rolle von `CONFIG_UXON`

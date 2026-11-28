@@ -3,6 +3,7 @@ namespace axenox\GenAI\Factories;
 
 use axenox\GenAI\Common\AbstractAiTaskHandler;
 use axenox\GenAI\Common\AiConversation;
+use axenox\GenAI\Exceptions\AiConnectionNotFoundError;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Common\Messages\DiagnosticMessage;
 use axenox\GenAI\Common\Messages\InputMessage;
@@ -69,7 +70,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 {
     /**
      * Creates a new conversation or restores the conversation referenced by the prompt.
-     * 
+     *
      * @param AiAgentInterface $agent
      * @param AiPromptInterface $prompt
      * @return AiConversationInterface
@@ -77,24 +78,30 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     public static function createConversationFromPrompt(
         AiAgentInterface $agent,
         AiPromptInterface $prompt
-    ) : AiConversationInterface 
+    ) : AiConversationInterface
     {
         $conversationId = $prompt->getConversationUid();
+        if ($conversationId !== null) {
             $conversation = static::createConversation($agent, $conversationId, [
+                'TYPE' => AiConversationTypeDataType::AGENT,
+            ]);
+            $agent->getConnection();
+            return $conversation;
+        }
+
+        $conversation = static::createConversation($agent, null, [
             'TYPE' => AiConversationTypeDataType::AGENT,
             'DEVMODE' => $agent->getDevmode(),
             'CONNECTION' => $agent->getConnection()->getId()
         ]);
-        if ($conversationId === null) {
         $prompt->setConversationUid($conversation->getConversationId());
-        }
 
         return $conversation;
     }
 
     /**
      * Creates a new conversation or continues the conversation with the supplied ID.
-     * 
+     *
      * @param AiTaskHandlerInterface $handler
      * @param string|null $conversationId
      * @param array<string,mixed> $row An axenox.GenAI.AI_CONVERSATION row keyed by attribute alias.
@@ -106,14 +113,14 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         AiTaskHandlerInterface $handler,
         ?string $conversationId = null,
         array $row = []
-    ) : AiConversationInterface 
+    ) : AiConversationInterface
     {
         return new AiConversation($handler, $conversationId, $row);
     }
 
     /**
      * Restores an existing conversation for the current agent and user.
-     * 
+     *
      * @param AiTaskHandlerInterface $agent
      * @param string $conversationId
      * @return AiConversationInterface
@@ -121,14 +128,14 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     public static function createConversationFromUid(
         AiTaskHandlerInterface $agent,
         string $conversationId
-    ) : AiConversationInterface 
+    ) : AiConversationInterface
     {
         return static::createConversation($agent, $conversationId);
     }
 
     /**
      * Restores only explicitly supported result classes, never a tool or arbitrary stored class.
-     * 
+     *
      * @throws UxonParserError
      * @param WorkbenchInterface $workbench
      * @param UxonObject $uxon
@@ -148,11 +155,11 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Creates an unsaved conversation message from domain values
-     * 
+     *
      * The message class is selected by the type and decides the context role of the message. Messages
      * get their identity and sequence when the conversation saves them. Use `createToolCallMessage()`
      * for tool calls.
-     * 
+     *
      * @param string $type AiMessageTypeDataType value
      * @param string $text What was said
      * @param \exface\Core\Interfaces\Filesystem\FileInfoInterface[] $attachments
@@ -183,7 +190,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Creates an unsaved tool call message - e.g. from the response of an LLM requesting tools
-     * 
+     *
      * @param string $text What the LLM said together with the tool request (may be empty)
      * @param \axenox\GenAI\Interfaces\AiToolCallInterface[] $calls In the order requested by the LLM
      * @param array<string,array<array-key,mixed>> $adapterData Optional opaque data indexed by the key of its owning adapter
@@ -196,7 +203,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Creates the selected AI component using the standard selectable-component factory contract.
-     * 
+     *
      * @param SelectorInterface $selector
      * @param array<array-key,mixed>|null $constructorArguments
      * @return mixed
@@ -212,13 +219,13 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     }
 
     /**
-     * 
+     *
      * @param AiAgentInterface $agent
      * @param AiPromptInterface $prompt
      * @param string $placeholder
      * @param UxonObject $uxon
      * @return AiConceptInterface
-     * 
+     *
      * @throws UxonParserError
      */
     // TODO Remove the prompt dependency from concept creation and pass it only when rendering a concept.
@@ -235,12 +242,12 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         }
         $instance = static::createConceptFromSelector(new AiConceptSelector($agent->getWorkbench(), $selector), $agent, $prompt, $placeholder, $uxon);
         return $instance;
-        
+
     }
 
     /**
      * Creates the selected concept for the current agent prompt.
-     * 
+     *
      * @param AiConceptSelectorInterface $selector
      * @param AiAgentInterface $agent
      * @param AiPromptInterface $prompt
@@ -254,10 +261,10 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         $instance = new $class($agent, $prompt, $placeholder, $uxon);
         return $instance;
     }
-    
+
     /**
      * Resolves the concept prototype class from its selector.
-     * 
+     *
      * @throws AiConceptNotFoundError
      * @param AiConceptSelectorInterface $selector
      * @return string
@@ -268,8 +275,8 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
             case $selector->isAlias():
                 $appAlias = $selector->getAppAlias();
                 $conceptAlias = StringDataType::substringAfter($selector->toString(), AliasSelectorInterface::ALIAS_NAMESPACE_DELIMITER, $selector->toString(), false, true);
-                $classPath = $selector->getWorkbench()->filemanager()->getPathToVendorFolder() 
-                    . DIRECTORY_SEPARATOR . str_replace(AliasSelectorInterface::ALIAS_NAMESPACE_DELIMITER, DIRECTORY_SEPARATOR, $appAlias) 
+                $classPath = $selector->getWorkbench()->filemanager()->getPathToVendorFolder()
+                    . DIRECTORY_SEPARATOR . str_replace(AliasSelectorInterface::ALIAS_NAMESPACE_DELIMITER, DIRECTORY_SEPARATOR, $appAlias)
                     . DIRECTORY_SEPARATOR . 'AI'
                     . DIRECTORY_SEPARATOR . 'Concepts'
                     . DIRECTORY_SEPARATOR . $conceptAlias . '.php';
@@ -291,7 +298,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Creates a persisted skill referenced by an alias UXON model.
-     * 
+     *
      * @throws UxonParserError
      * @param AiTaskHandlerInterface $handler
      * @param AiPromptInterface|null $prompt
@@ -321,7 +328,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Loads a skill record and instantiates its configured prototype.
-     * 
+     *
      * @throws AiSkillNotFoundError
      * @param AiSkillSelectorInterface $selector
      * @param AiTaskHandlerInterface $handler
@@ -395,7 +402,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Creates a chat-capable AI agent from its versioned selector.
-     * 
+     *
      * @throws AiAgentNotFoundError
      * @param WorkbenchInterface $workbench
      * @param string $aliasWithVersion
@@ -412,9 +419,8 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Creates a configured task handler from an alias and semantic version constraint.
-     * 
+     *
      * @throws AiAgentNotFoundError
-     * @throws UnexpectedValueException If the configured default LLM connection is invalid.
      * @param WorkbenchInterface $workbench
      * @param string $aliasWithVersion
      * @return AiTaskHandlerInterface
@@ -424,36 +430,35 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         string $aliasWithVersion
     ) : AiTaskHandlerInterface
     {
-        list($alias, $versionConstraint) = array_pad(explode(':', $aliasWithVersion, 2), 2, '*');
-
-        $ds = DataSheetFactory::createFromObjectIdOrAlias($workbench, 'axenox.GenAI.AI_AGENT_VERSION');
-        $ds->getFilters()->addConditionFromString('AI_AGENT__ALIAS_WITH_NS', $alias, ComparatorDataType::EQUALS);
-        $ds->getColumns()->addMultiple([
+        [$alias, $constraint] = array_pad(explode(':', $aliasWithVersion, 2), 2, '*');
+        $versions = DataSheetFactory::createFromObjectIdOrAlias($workbench, 'axenox.GenAI.AI_AGENT_VERSION');
+        $versions->getFilters()->addConditionFromString('AI_AGENT__ALIAS_WITH_NS', $alias, ComparatorDataType::EQUALS);
+        $versions->getColumns()->addMultiple([
+            'UID',
+            'VERSION',
+            'ENABLED_FLAG',
             'CONFIG_UXON',
             'INSTRUCTIONS',
             'DATA_CONNECTION',
             'AI_AGENT__NAME',
             'AI_AGENT__ALIAS',
-            'VERSION',
             'PROTOTYPE_CLASS',
-            'ENABLED_FLAG'
         ]);
-        // Sort by version descending - that will place most probably version in the front!
-        $ds->getSorters()->addFromString('VERSION', SortingDirectionsDataType::DESC);
-        $ds->dataRead();
-        if($ds->isEmpty()){
-            throw new AiAgentNotFoundError("Ai Agent '$aliasWithVersion' not found");
+        $versions->getSorters()->addFromString('VERSION', SortingDirectionsDataType::DESC);
+        $versions->dataRead();
+        $versionNumbers = $versions->getColumns()->get('VERSION')->getValues(false);
+        $rowIndex = array_search($constraint, $versionNumbers, true);
+        if ($rowIndex === false) {
+            $bestFitVersion = $versionNumbers === [] ? null : SemanticVersionDataType::findVersionBest($constraint, $versionNumbers);
+            if ($bestFitVersion === null) {
+                throw new AiAgentNotFoundError("AI task handler '$aliasWithVersion' has no matching version.");
             }
-        
-        // Find the best fitting version for the given semantic version constraint
-        $versionCol = $ds->getColumns()->get('VERSION');
-        $versions = $versionCol->getValues();
-        $bestFitVersion = SemanticVersionDataType::findVersionBest($versionConstraint, $versions);
-        $agentRow = $ds->getRow($versionCol->findRowByValue($bestFitVersion));
+            $rowIndex = array_search($bestFitVersion, $versionNumbers, true);
+        }
+        $agentRow = $versions->getRow($rowIndex);
+        $bestFitVersion = $agentRow['VERSION'];
         if (! (bool) $agentRow['ENABLED_FLAG']) {
-            throw new AiAgentNotFoundError(
-                "AI task handler '$aliasWithVersion' is disabled. Restart the MCP server after selecting an enabled endpoint version."
-            );
+            throw new AiAgentNotFoundError("AI task handler '$aliasWithVersion' is disabled. Select an enabled version.");
         }
         /** @var class-string<AbstractAiTaskHandler> $prototypeClass */
         $prototypeClass = PhpFilePathDataType::findClassInFile(
@@ -470,39 +475,14 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         if (! $skillsUxon->isEmpty()) {
             $uxon->setProperty('skills', $skillsUxon);
         }
-        
+
         // Add required props from the data row
         $uxon->setProperty('name', $agentRow['AI_AGENT__NAME']);
         $uxon->setProperty('alias', $agentRow['AI_AGENT__ALIAS']);
-            $uxon->setProperty('instructions', $agentRow['INSTRUCTIONS'] ?? null);
-        
-        if ($requiresConnection) {
-            $val = $agentRow['DATA_CONNECTION'];
-            $uxonConnectionKey = $uxon->findPropertyKey('data_connection_alias') ?: 'data_connection_alias';
-            if ($val !== null && $val !== '') {
-                $uxon->setProperty('data_connection_alias', $val);
-            } else {
-                $val = self::findAgentConnection($bestFitVersion, $ds);
-                if ($val !== null) {
-                    // If a previous connection is found, use it and save a customizing record - just like
-                    // an admin would do when setting the local connection.
-                    $customizingDs = DataSheetFactory::createFromObjectIdOrAlias($workbench, 'exface.Core.CUSTOMIZING');
-                    $customizingDs->addRow([
-                        'TABLE_NAME' => 'exf_ai_agent_version',
-                        'COLUMN_NAME' => 'data_connection_oid',
-                        'ROW_UID' => $agentRow['UID'],
-                        'VALUE' => $val,
-                    ]);
-                    $uxon->setProperty('data_connection_alias', $val);
-                    $customizingDs->dataCreate(false);
-                } elseif (! $uxon->getProperty($uxonConnectionKey)) {
-                    // The app default is not persisted so changes to it apply to unconfigured agents.
-                    $default = self::findDefaultLlmConnection($workbench);
-                    if ($default !== null) {
-                        $uxon->setProperty($uxonConnectionKey, $default);
-                    }
-                }
-            }
+        $uxon->setProperty('instructions', $agentRow['INSTRUCTIONS'] ?? null);
+
+        if ($requiresConnection && ! empty($agentRow['DATA_CONNECTION'])) {
+            $uxon->setProperty($uxon->findPropertyKey('data_connection_alias') ?: 'data_connection_alias', $agentRow['DATA_CONNECTION']);
         }
 
         // Create a new selector with the exact version
@@ -513,12 +493,57 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     }
 
     /**
+     * Creates the connection for an agent with no explicit connection.
+     *
+     * An inherited connection is saved on the agent version. The app default is not persisted.
+     *
+     * @param AiAgentInterface $agent
+     * @return AiConnectorInterface
+     * @throws AiConnectionNotFoundError If no connection is found in the agent versions and no app default is configured.
+     * @throws RangeException If the selector from an agent version cannot be matched to a data connection.
+     * @throws UnexpectedValueException If the app default is invalid or a resolved connection is not an LLM connector.
+     */
+    public static function createLlmConnection(AiAgentInterface $agent) : AiConnectorInterface
+    {
+        $workbench = $agent->getWorkbench();
+        $sheet = DataSheetFactory::createFromObjectIdOrAlias($workbench, 'axenox.GenAI.AI_AGENT_VERSION');
+        $sheet->getFilters()->addConditionFromString('AI_AGENT__ALIAS_WITH_NS', $agent->getSelector()->getAliasWithNamespace(), ComparatorDataType::EQUALS);
+        $sheet->getColumns()->addMultiple(['UID', 'VERSION', 'DATA_CONNECTION']);
+        $sheet->getSorters()->addFromString('VERSION', SortingDirectionsDataType::DESC);
+        $sheet->dataRead();
+
+        $version = $agent->getVersion();
+        $rowIndex = $sheet->getColumns()->get('VERSION')->findRowByValue($version);
+        if ($rowIndex !== false && ($selector = self::findAgentConnection($version, $sheet)) !== null) {
+            $connection = DataConnectionFactory::createFromModel($workbench, $selector);
+            if (! $connection instanceof AiConnectorInterface) {
+                throw new UnexpectedValueException("Connection '$selector' is not an LLM connection.");
+            }
+            $row = $sheet->getRow($rowIndex);
+            if (empty($row['DATA_CONNECTION'])) {
+                $customizing = DataSheetFactory::createFromObjectIdOrAlias($workbench, 'exface.Core.CUSTOMIZING');
+                $customizing->addRow([
+                    'TABLE_NAME' => 'exf_ai_agent_version',
+                    'COLUMN_NAME' => 'data_connection_oid',
+                    'ROW_UID' => $row['UID'],
+                    'VALUE' => $selector,
+                ]);
+                $customizing->dataCreate(false);
+            }
+            return $connection;
+        }
+
+        return self::createDefaultLlmConnection($workbench)
+            ?? throw new AiConnectionNotFoundError($agent, "No connection found for agent " . $agent->getName() . '!');
+    }
+
+    /**
      * Builds the transient skill map consumed by agent prototypes.
-     * 
+     *
      * @param WorkbenchInterface $workbench
      * @param string $agentVersionUid
      * @return UxonObject
-     * 
+     *
      * @throws AiSkillNotFoundError
      */
     protected static function loadAgentVersionSkills(
@@ -563,10 +588,10 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
         return new UxonObject($skills);
     }
-    
+
     /**
      * Resolves the configured agent connection using its exact version.
-     * 
+     *
      * @param string $currentVersion
      * @param DataSheetInterface $allVersions
      * @return string|null
@@ -589,13 +614,13 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     }
 
     /**
-     * Returns the app-wide LLM connection selector, or null if no default was set.
+     * Creates the app-wide LLM connection, or returns null if no default was set.
      *
      * @param WorkbenchInterface $workbench
-     * @return string|null
+     * @return AiConnectorInterface|null
      * @throws UnexpectedValueException If the option does not select a configured LLM connection.
      */
-    private static function findDefaultLlmConnection(WorkbenchInterface $workbench) : ?string
+    private static function createDefaultLlmConnection(WorkbenchInterface $workbench) : ?AiConnectorInterface
     {
         $option = 'DEFAULT_LLM_CONNECTION';
         $config = $workbench->getApp('axenox.GenAI')->getConfig();
@@ -618,16 +643,16 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         if (! $connection instanceof AiConnectorInterface) {
             throw new UnexpectedValueException($error . ': the selected connection is not an LLM connection.');
         }
-        return $selector;
+        return $connection;
     }
 
     /**
      * Instantiates an AI tool from a function name
-     * 
+     *
      * Examples:
-     * 
+     *
      * - `createToolFromUxon($this->getWorkbench(), 'GetDocs')`
-     * 
+     *
      * @param \exface\Core\Interfaces\WorkbenchInterface $workbench
      * @param string $functionName
      * @param \exface\Core\CommonLogic\UxonObject $uxon
@@ -641,7 +666,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
             $selector = $uxon->getProperty('class');
             if ($selector !== null) {
                 $uxon->unsetProperty('class');
-            } 
+            }
         }
         if ($selector !== null) {
             $class = static::findToolClass(new AiToolSelector($workbench, $selector), $functionName);
@@ -652,14 +677,14 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         if (! $uxon->hasProperty('name')) {
             $uxon->setProperty('name', $functionName);
         }
-        
+
         $instance = new $class($workbench, $uxon);
         return $instance;
     }
 
     /**
      * Resolves the tool prototype class from its selector.
-     * 
+     *
      * @throws AiToolNotFoundError
      * @param AiToolSelectorInterface $selector
      * @param string|null $functionName
@@ -703,10 +728,10 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         }
         return $class;
     }
-    
+
     /**
      * Finds a tool prototype matching the advertised function name.
-     * 
+     *
      * @throws AiAgentNotFoundError
      * @param WorkbenchInterface $workbench
      * @param string $functionName
@@ -734,11 +759,11 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Instantiates an AI tool from a selector
-     * 
+     *
      * Examples:
-     * 
+     *
      * - `createToolFromSelector(new AiToolSelector($this->getWorkbench(), \axenox\GenAI\AI\Tools\GetDocsTool::class))`
-     * 
+     *
      * @param \exface\Core\Interfaces\WorkbenchInterface $workbench
      * @param \axenox\GenAI\Interfaces\Selectors\AiToolSelectorInterface $selector
      * @param \exface\Core\CommonLogic\UxonObject $uxon
@@ -774,7 +799,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
      * @param AiToolSelectorInterface $selector
      * @return string
      */
-    public static function findToolAlias(AiToolSelectorInterface $selector) : string 
+    public static function findToolAlias(AiToolSelectorInterface $selector) : string
     {
         return static::findAliasOfSelector($selector);
     }
@@ -782,7 +807,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     /**
      * @param SelectorInterface $selector
      * @return string
-     * 
+     *
      * @throws InvalidArgumentException
      */
     protected static function findAliasOfSelector(SelectorInterface $selector) : string

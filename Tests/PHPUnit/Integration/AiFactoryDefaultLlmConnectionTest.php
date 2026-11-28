@@ -58,12 +58,12 @@ class AiFactoryDefaultLlmConnectionTest extends TestCase
             $this->assertAgentVersionsHaveNoConnection($versions);
 
             $workbench->getApp('axenox.GenAI')->getConfig()->setOption('DEFAULT_LLM_CONNECTION', $default);
+            $agent = AiFactory::createAgentFromString($workbench, $agentSelector);
+            $this->assertAgentVersionsHaveNoConnection($versions);
             if ($expectedError === UnexpectedValueException::class) {
-                $this->expectException($expectedError);
                 $this->expectExceptionMessage('Invalid DEFAULT_LLM_CONNECTION in axenox.GenAI.config.json');
             }
-            $agent = AiFactory::createAgentFromString($workbench, $agentSelector);
-            if ($expectedError === AiConnectionNotFoundError::class) {
+            if ($expectedError !== null) {
                 $this->expectException($expectedError);
                 $agent->getConnection();
                 return;

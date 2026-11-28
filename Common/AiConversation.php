@@ -164,7 +164,7 @@ class AiConversation implements AiConversationInterface
         $sheet = DataSheetFactory::createFromObjectIdOrAlias($this->workbench, 'axenox.GenAI.AI_CONVERSATION');
         $sheet->getColumns()->addFromSystemAttributes();
         $sheet->getColumns()->addMultiple([
-            'UID', 'TITLE', 'AI_AGENT', 'AI_AGENT_VERSION_NO', 'AGENT_VERSION', 'TYPE', 'DEVMODE',
+            'UID', 'TITLE', 'AI_AGENT', 'AI_AGENT_VERSION_NO', 'AGENT_VERSION', 'AGENT_VERSION__UID', 'TYPE', 'DEVMODE',
             'AI_MESSAGE__SEQUENCE_NUMBER:MAX', 'AI_MESSAGE__UID:COUNT', 'RATING', 'RATING_FEEDBACK'
         ]);
         $sheet->getFilters()->addConditionFromString('UID', $this->conversationId, ComparatorDataType::EQUALS);
@@ -176,7 +176,7 @@ class AiConversation implements AiConversationInterface
         $row = $sheet->getRow(0);
         if (strcasecmp((string) $row['AI_AGENT'], $this->handler->getUid()) !== 0
             || (string) $row['AI_AGENT_VERSION_NO'] !== $this->handler->getVersion()
-            || empty($row['AGENT_VERSION'])) {
+            || empty($row['AGENT_VERSION__UID'])) {
             throw new AiConversationAgentVersionMismatchError(
                 $this->conversationId, (string) $row['AI_AGENT'], (string) $row['AI_AGENT_VERSION_NO'],
                 $this->handler->getUid(), $this->handler->getVersion(), $row['AGENT_VERSION'] ?: null
@@ -215,6 +215,16 @@ class AiConversation implements AiConversationInterface
     public function getConversationId() : string
     {
         return $this->conversationId;
+    }
+
+    /**
+     * {@inheritDoc}
+     * @see AiConversationInterface::getType()
+     * @return string
+     */
+    public function getType() : string
+    {
+        return $this->getConversationData()->getCellValue('TYPE', 0);
     }
 
     /**
@@ -258,7 +268,7 @@ class AiConversation implements AiConversationInterface
             throw new \InvalidArgumentException('Unknown AI message type: ' . $type);
         }
         if ($this->history === null) {
-            $this->loadHistory();
+            $this->loadMessages();
         }
         $messages = [];
         foreach (array_replace($this->history, $this->liveMessages) as $id => $message) {
@@ -283,18 +293,49 @@ class AiConversation implements AiConversationInterface
     }
 
     /**
-     * Reads all messages of the conversation and restores them including their attachments
-     * 
-     * @return void
+     * {@inheritDoc}
+     * @see AiConversationInterface::getMessagesChatHistory()
+     * @return AiMessageInterface[]
      */
-    private function loadHistory() : void
+    public function getMessagesChatHistory() : array
+    {
+        $sheet = $this->createMessageSheet();
+        $sheet->getFilters()->addConditionFromString('ROLE', implode(',', [AiMessageTypeDataType::USER, AiMessageTypeDataType::ASSISTANT]), ComparatorDataType::IN);
+        $sheet->dataRead();
+        $serializer = $this->getSerializer();
+        return array_map(static function (array $row) use ($serializer) {
+            // Assistant MESSAGE is the displayed answer; DATA can contain the full model output.
+            $data = $serializer->getType($row) === AiMessageTypeDataType::ASSISTANT
+                ? []
+                : $serializer->decode($row['DATA'] ?? null);
+            return $serializer->fromRow($row, $data);
+        }, $sheet->getRows());
+    }
+
+    /**
+     * Prepares an ordered message read for this conversation.
+     *
+     * @return DataSheetInterface
+     */
+    private function createMessageSheet() : DataSheetInterface
     {
         $sheet = DataSheetFactory::createFromObjectIdOrAlias($this->workbench, 'axenox.GenAI.AI_MESSAGE');
-        $sheet->getColumns()->addFromSystemAttributes();
         $sheet->getColumns()->addMultiple(['UID', 'AI_CONVERSATION', 'ROLE', 'MESSAGE', 'DATA', 'SEQUENCE_NUMBER', 'STARTED_ON', 'FINISHED_ON']);
         $sheet->getFilters()->addConditionFromString('AI_CONVERSATION', $this->conversationId, ComparatorDataType::EQUALS);
         $sheet->getSorters()->addFromString('SEQUENCE_NUMBER', 'ASC');
         $sheet->getSorters()->addFromString('UID', 'ASC');
+        return $sheet;
+    }
+
+    /**
+     * Reads all messages of the conversation and restores them including their attachments.
+     *
+     * @return void
+     */
+    private function loadMessages() : void
+    {
+        $sheet = $this->createMessageSheet();
+        $sheet->getColumns()->addFromSystemAttributes();
         $sheet->dataRead();
         $this->history = [];
         $systemRows = $sheet->extractSystemColumns()->getRows();

@@ -1,0 +1,11 @@
+{
+    "WIDGET.AICHAT.NEW_CAPTION": "Neuer Chat",
+    "WIDGET.AICHAT.NEW_HINT": "Einen neuen Chat starten, ohne die aktuelle Unterhaltung zu löschen.",
+    "WIDGET.AICHAT.CONTINUE_CAPTION": "Chat laden",
+    "WIDGET.AICHAT.CONTINUE_HINT": "Ihre vorherigen Unterhaltungen mit diesem Agenten anzeigen.",
+    "WIDGET.AICHAT.CONTINUE_MSG_COUNT": "Nachr.",
+    "WIDGET.AICHAT.CONTINUE_MSG_COUNT_HINT": "Anzahl der Nachrichten in dieser Unterhaltung.",
+    "WIDGET.AICHAT.RESUME_SELECTED_HINT": "Die ausgewählte Unterhaltung in diesen Chat laden.",
+    "WIDGET.AICHAT.RESUME_ERROR": "Diese Unterhaltung konnte nicht geladen werden. Wählen Sie eine Unterhaltung mit der aktuellen Agentenversion aus oder starten Sie eine neue.",
+    "WIDGET.AICHAT.HISTORY_LOADING": "Unterhaltung wird geladen..."
+}

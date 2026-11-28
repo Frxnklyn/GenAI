@@ -29,14 +29,15 @@ class AiPrompt extends HttpTask implements AiPromptInterface
     }
 
     /**
-     * 
+     * {@inheritDoc}
      * @see \axenox\GenAI\Interfaces\AiPromptInterface::getConversationUid()
+     * @return string|null
      */
     public function getConversationUid() : ?string
     {
         if ($this->conversationId === null) {
             $params = $this->getParameters();
-            $this->conversationId = ($params['conversation']);
+            $this->conversationId = $params['conversation'] ?? null;
         }
         return $this->conversationId;
     }

@@ -31,6 +31,20 @@ interface AiConversationInterface
     public function getConversationId() : string;
 
     /**
+     * Returns the source type of this conversation.
+     *
+     * @return string
+     */
+    public function getType() : string;
+
+    /**
+     * Returns saved user and assistant messages in transcript order, without attachments.
+     *
+     * @return AiMessageInterface[]
+     */
+    public function getMessagesChatHistory() : array;
+
+    /**
      * Returns the configured owner without assuming an LLM connection.
      * 
      * @return AiTaskHandlerInterface

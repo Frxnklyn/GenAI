@@ -12,6 +12,22 @@ Das Widget basiert auf `InputCustom` und enthält keine fassadenspezifischen Bed
 
 ## Symbolleiste
 
-Standardmäßig zeigt die Symbolleiste **New conversation** und **Rate**. Eine neue Unterhaltung leert den Chat, löscht aber nicht die gespeicherte Unterhaltung. Sobald die Unterhaltung gespeichert wurde, öffnet **Rate** den Bewertungsdialog. Beim erneuten Öffnen können Benutzer ihre gespeicherte Bewertung und ihr Feedback bearbeiten.
+Standardmäßig zeigt die Symbolleiste **Neuer Chat**, **Chat laden** und **Bewerten**. Ein neuer Chat leert den aktuellen Chat, löscht aber nicht die gespeicherte Unterhaltung. Sobald die Unterhaltung gespeichert wurde, öffnet **Bewerten** den Bewertungsdialog. Beim erneuten Öffnen können Benutzer ihre gespeicherte Bewertung und ihr Feedback bearbeiten.
 
-Mit `allow_to_start_new_conversation` oder `allow_to_rate_conversation` auf `false` lässt sich der jeweilige Button ausblenden. Über `toolbars` lassen sich weitere Standard-Buttons hinzufügen.
+Mit `allow_to_start_new_conversation`, `allow_to_continue_conversation` oder `allow_to_rate_conversation` auf `false` lässt sich der jeweilige Button ausblenden. Über `toolbars` lassen sich weitere Standard-Buttons hinzufügen.
+
+Die Beschriftungen und Tooltips der integrierten Buttons in der Symbolleiste und in der Unterhaltungsauswahl folgen der Sitzungssprache. GenAI liefert deutsche und englische Übersetzungen mit.
+
+In PHP liefern `getButtonToStartNewConversation()`, `getButtonToContinueConversation()` und `getButtonToRateConversation()` dieselben Button-Instanzen, die auch die Symbolleiste verwendet. Der Aufruf eines Getters fügt den Button nicht zur Symbolleiste hinzu; dafür gelten weiterhin die UXON-Einstellungen.
+
+## Eine gespeicherte Unterhaltung fortsetzen
+
+**Chat laden** zeigt Ihre gespeicherten Unterhaltungen mit dem ausgewählten Agenten in einer responsiven Tabelle mit Seitennavigation. Die Tabelle zeigt Startzeit, Titel und Nachrichtenanzahl, neueste Chats zuerst. Sie können nach Titel oder Datumsbereich filtern. Wählen Sie eine Zeile aus und klicken Sie auf **Chat laden**, um den Verlauf zu laden. Die Auswahl schließt sich sofort und der Chat zeigt während des Ladens eine Ladeanzeige. Unterhaltungen mit einer anderen Agentenversion werden angezeigt, können aber nicht fortgesetzt werden. Schlägt das Laden fehl, zeigt der Chat einen Fehler an. Wählen Sie dann eine Unterhaltung aus oder starten Sie eine neue, um wieder Nachrichten zu senden.
+
+Die Unterhaltungsauswahl benötigt eine Core-Version, die feste `ReadData`-Filter unterstützt.
+
+Wählen Sie auf der globalen Chat-Seite eine Agentenversion aus und klicken Sie auf eine Ihrer gespeicherten Unterhaltungen. Der Verlauf wird sofort geladen. Ihre nächste Nachricht setzt dieselbe Unterhaltung fort.
+
+Rufen Sie in JavaScript `chat.setConversationId(uid)` am `deep-chat`-Element des Widgets auf oder weisen Sie `chat.conversationId = uid` zu, um denselben Ladevorgang zu starten. Beim Lesen liefert `chat.conversationId` die aktive Unterhaltungs-ID. Eine gespeicherte Unterhaltung wird erst aktiv, wenn ihr Verlauf geladen ist. Mit `chat.startNewConversation()` leeren Sie den Chat.
+
+`GET /api/aichat/{agentSelector}/history?conversation={uid}` gibt die gespeicherten Texte von Benutzer und Assistent in der ursprünglichen Reihenfolge als Deep-Chat-Verlauf zurück (`role` ist `user` oder `ai`, der Text steht in `text`). Die Route erfordert eine Anmeldung und prüft den Eigentümer sowie die durch den Agenten-Selektor bestimmte Version. Sie gibt den genauen Selektor in `X-AiChat-Agent` zurück, damit das Widget diese Version für weitere Nachrichten verwendet. Die Route sendet keinen Prompt und ändert die Unterhaltung nicht. Anhänge, Anweisungen, Werkzeugaktivitäten und Diagnosen sind nicht enthalten.

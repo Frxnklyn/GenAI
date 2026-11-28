@@ -11,7 +11,7 @@
     "created_by_user_selector": "0x31000000000000000000000000000000",
     "created_on": "2026-03-16 18:33:33",
     "modified_by_user_selector": "0x31000000000000000000000000000000",
-    "modified_on": "2026-11-27 18:22:55",
+    "modified_on": "2026-11-27 21:41:40",
     "contents": {
         "widget_type": "SplitHorizontal",
         "object_alias": "axenox.GenAI.AI_AGENT",
@@ -243,11 +243,11 @@
                         "live_references": [
                             {
                                 "widget_link": "=agents_table!ALIAS_WITH_VERSION",
-                                "on_change_script": "document.getElementById('[#~id#]_deepchat').connect.url = 'api/aichat/' + [#~value#] + '/deepchat'; \nresetDeepChat('[#~id#]_deepchat');"
+                                "on_change_script": "customElements.whenDefined('deep-chat').then(() => queueMicrotask(() => document.getElementById('[#~id#]_deepchat')?.selectAgent?.([#~value#])));"
                             },
                             {
                                 "widget_link": "=conversations_table!UID",
-                                "on_change_script": "const chat = document.getElementById('[#~id#]_deepchat');\nconst conversationId = [#~value#];\nif (conversationId && chat.conversationId !== conversationId) {\n    resetDeepChat('[#~id#]_deepchat');\n    chat.conversationId = conversationId;\n}"
+                                "on_change_script": "customElements.whenDefined('deep-chat').then(() => queueMicrotask(() => document.getElementById('[#~id#]_deepchat')?.setConversationId?.([#~value#])));"
                             }
                         ]
                     }

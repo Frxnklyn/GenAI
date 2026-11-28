@@ -18,7 +18,8 @@ pretending to handle prompts or requiring an LLM connection.
 
 Use `axenox/genai/AI/Agents/McpServer.php` as `PROTOTYPE_CLASS` for MCP endpoints. Tools can be
 configured directly in `CONFIG_UXON` or contributed by skills assigned to the endpoint version.
-Skill instructions, skill concepts and model connections are not loaded for this prototype.
+The version's **Instructions** field is sent to MCP clients as static Markdown. Placeholders
+are not rendered. Skill instructions, skill concepts and model connections are not loaded.
 
 See the [MCP configuration reference](../../MCP/index.md#conversation-logging-and-grouping) for
 conversation grouping, inactivity timeouts, development mode and client chat identifiers.
@@ -163,10 +164,12 @@ The prototype implements the behavior in PHP. The UXON model provides the specif
 ### Default LLM connection
 
 Set `DEFAULT_LLM_CONNECTION` in `axenox.GenAI.config.json` to the alias or UID of a configured LLM connection.
-The factory uses it only if the agent has no configured connection and cannot inherit one from another version.
-The default is not saved on the agent version. An unset or blank default leaves the agent without a connection
-and lets its chat render; attempting to use the connection then reports that it is missing. An invalid default
-reports a configuration error when the agent is loaded. Task handlers that do not require an LLM ignore this setting.
+Loading an agent or reading its saved chats does not resolve or save a connection. On first use, the agent
+uses the connection set on its version, or `data_connection_alias` from its UXON if the version does not set one.
+If neither is configured, the factory looks for a connection on another version of the same agent and saves
+an inherited connection on the selected version. Only if there is no connection to inherit does it use
+the app default, which is never saved on the version.
+A missing or invalid default is reported only when a connection is needed. Task handlers that do not require an LLM ignore this setting.
 
 ## Role of `CONFIG_UXON`
 

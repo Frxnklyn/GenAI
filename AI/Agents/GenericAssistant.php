@@ -5,13 +5,9 @@ use axenox\GenAI\Common\AbstractAiTaskHandler;
 use axenox\GenAI\Common\AiResponse;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Common\ToolBox;
-use axenox\GenAI\Events\OnAiToolCallEvent;
-use axenox\GenAI\Events\OnBeforeAiToolCallEvent;
 use axenox\GenAI\Common\DataQueries\AiQuery;
 use axenox\GenAI\Exceptions\AiConceptRenderingError;
-use axenox\GenAI\Exceptions\AiConnectionNotFoundError;
 use axenox\GenAI\Exceptions\AiPromptError;
-use axenox\GenAI\Exceptions\AiToolCriticalError;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
 use axenox\GenAI\Interfaces\AiConceptInterface;
 use axenox\GenAI\Interfaces\AiConversationInterface;
@@ -19,6 +15,7 @@ use axenox\GenAI\Uxon\AiAgentUxonSchema;
 use exface\Core\CommonLogic\UxonObject;
 use axenox\GenAI\Factories\AiFactory;
 use exface\Core\DataTypes\BooleanDataType;
+use exface\Core\Exceptions\UnexpectedValueException;
 use exface\Core\Factories\DataConnectionFactory;
 use axenox\GenAI\Interfaces\AiAgentInterface;
 use axenox\GenAI\Interfaces\AiConnectorInterface;
@@ -558,18 +555,27 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
     }
 
     /**
-     * 
-        * @return AiConnectorInterface
-     * 
-     * @throws AiConnectionNotFoundError
+     * Resolves and caches the configured LLM connection or its fallback on first use.
+     *
+     * {@inheritDoc}
+     * @see AiAgentInterface::getConnection()
+     * @return AiConnectorInterface
+     * @throws \axenox\GenAI\Exceptions\AiConnectionNotFoundError If no explicit, inherited, or app-default connection is configured.
+     * @throws \exface\Core\Exceptions\RangeException If the explicit or inherited selector cannot be matched to a data connection.
+     * @throws UnexpectedValueException If the app default is invalid or a resolved connection is not an LLM connector.
      */
     public function getConnection() : AiConnectorInterface
     {
         if ($this->dataConnection === null) {
-            if($this->dataConnectionAlias === null) {
-                throw new AiConnectionNotFoundError($this,"No Connection for agent " . $this->getName() . " found!");
+            if ($this->dataConnectionAlias === null || trim($this->dataConnectionAlias) === '') {
+                $this->dataConnection = AiFactory::createLlmConnection($this);
+            } else {
+                $connection = DataConnectionFactory::createFromModel($this->workbench, $this->dataConnectionAlias);
+                if (! $connection instanceof AiConnectorInterface) {
+                    throw new UnexpectedValueException("Connection '{$this->dataConnectionAlias}' is not an LLM connection.");
+                }
+                $this->dataConnection = $connection;
             }
-            $this->dataConnection = DataConnectionFactory::createFromModel($this->workbench, $this->dataConnectionAlias);
         }
         return $this->dataConnection;
     }

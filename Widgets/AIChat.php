@@ -1,11 +1,15 @@
 <?php
 namespace axenox\GenAI\Widgets;
 
+
 use exface\Core\CommonLogic\UxonObject;
 use axenox\GenAI\Facades\AiChatFacade;
+use exface\Core\DataTypes\WidgetVisibilityDataType;
 use exface\Core\Factories\FacadeFactory;
+use exface\Core\Factories\WidgetFactory;
 use exface\Core\Interfaces\Widgets\iContainOtherWidgets;
 use exface\Core\Widgets\InputCustom;
+use exface\Core\Widgets\Button;
 use exface\Core\Interfaces\Widgets\iFillEntireContainer;
 use axenox\GenAI\Factories\AiFactory;
 use axenox\GenAI\Interfaces\AiAgentInterface;
@@ -47,7 +51,15 @@ class AIChat extends InputCustom implements iFillEntireContainer
 
     private bool $allowToRateConversation = true;
 
+    private bool $allowToContinueConversation = true;
+
     private bool $chatButtonsInitialized = false;
+
+    private ?Button $buttonToStartNewConversation = null;
+
+    private ?Button $buttonToContinueConversation = null;
+
+    private ?Button $buttonToRateConversation = null;
 
     private string $introMessage = '';
 
@@ -87,6 +99,12 @@ JS);
         $this->setScriptToEnable($this->buildJsSetSubmitDisabled(false));
     }
 
+    /**
+     * Builds the script that updates the chat's submit lock.
+     *
+     * @param bool $disabled
+     * @return string
+     */
     private function buildJsSetSubmitDisabled(bool $disabled) : string
     {
         $chatId = json_encode($this->getIdOfDeepChat());
@@ -95,7 +113,11 @@ JS);
 (function (chat) {
     if (!chat) return;
     chat.exfSubmitDisabled = {$disabledJs};
-    chat.disableSubmitButton?.(chat.exfSubmitDisabled);
+    if (chat.applySubmitState) {
+        chat.applySubmitState();
+    } else {
+        chat.disableSubmitButton?.(chat.exfSubmitDisabled);
+    }
 })(document.getElementById({$chatId}));
 JS;
     }
@@ -111,11 +133,63 @@ JS;
         $customCss = parent::getCss();
 
         return <<<CSS
+.deep-chat-wrapper {
+    position: relative;
+}
+
 .deep-chat-wrapper > deep-chat {
     display: block;
     box-sizing: border-box;
     width: 100%;
     border: none !important;
+}
+
+.exf-aichat-history-loading:not([hidden]) {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.exf-aichat-history-loading > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6em;
+    padding: 0.6em 0.9em;
+    border-radius: 0.5em;
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: 0 1px 5px #0003;
+}
+
+.exf-aichat-history-loading > span::before {
+    content: "";
+    width: 1em;
+    height: 1em;
+    border: 0.15em solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+}
+
+.exf-aichat-history-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .exf-aichat-history-loading > span::before {
+        animation: exf-aichat-history-spin 0.8s linear infinite;
+    }
+}
+
+@keyframes exf-aichat-history-spin {
+    to { transform: rotate(360deg); }
 }
 
 {$customCss}
@@ -128,47 +202,229 @@ CSS;
     }
 
     /**
+     * Keeps chat requests on the page's origin while preserving the installation path.
+     *
+     * @return string
+     */
+    private function getChatEndpointPath() : string
+    {
+        return rtrim(parse_url($this->getAiChatFacade()->buildUrlToFacade(), PHP_URL_PATH), '/');
+    }
+
+    /**
      * {@inheritDoc}
+     * @see InputCustom::hasToolbars()
+     * @return bool
      */
     public function hasToolbars() : bool
     {
         if (! $this->chatButtonsInitialized) {
             $this->chatButtonsInitialized = true;
-            $allowNew = $this->allowToStartNewConversation;
-            $allowRate = $this->allowToRateConversation;
-            if ($allowNew || $allowRate) {
-                $toolbar = $this->getToolbarMain();
-                if ($allowNew) {
-                    $toolbar->addButton($toolbar->createButton(new UxonObject([
-                        'caption' => 'New conversation',
-                        'icon' => 'plus',
-                        'action' => [
-                            'alias' => 'exface.Core.CustomFacadeScript',
-                            'script' => "document.getElementById(" . json_encode($this->getIdOfDeepChat()) . ")?.startNewConversation?.();"
-                        ]
-                    ])));
-                }
-                if ($allowRate) {
-                    $button = $toolbar->createButton(new UxonObject([
-                        'object_alias' => 'axenox.GenAI.AI_CONVERSATION',
-                        'action' => [
-                            'alias' => self::RATE_ACTION,
-                            'prefill_data_refresh' => 'always'
-                        ]
-                    ]));
-                    $button->setInputWidget($this);
-                    $toolbar->addButton($button);
-                }
+            if ($this->allowToStartNewConversation) {
+                $this->getToolbarMain()->addButton($this->getButtonToStartNewConversation());
+            }
+            if ($this->allowToContinueConversation && $this->agentAlias !== null && $this->agentAlias !== '') {
+                $this->getToolbarMain()->addButton($this->getButtonToContinueConversation());
+            }
+            if ($this->allowToRateConversation) {
+                $this->getToolbarMain()->addButton($this->getButtonToRateConversation());
             }
         }
         return parent::hasToolbars();
     }
 
     /**
-     * Supply only the live conversation UID to the rating dialog. Other actions get the regular input data.
+     * Returns the built-in button that starts a new conversation.
+     *
+     * @return Button
+     */
+    public function getButtonToStartNewConversation() : Button
+    {
+        if ($this->buttonToStartNewConversation === null) {
+            $translator = $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator();
+            $this->buttonToStartNewConversation = $this->createConversationButton(new UxonObject([
+                'caption' => $translator->translate('WIDGET.AICHAT.NEW_CAPTION'),
+                'hint' => $translator->translate('WIDGET.AICHAT.NEW_HINT'),
+                'icon' => 'plus',
+                'action' => [
+                    'alias' => 'exface.Core.CustomFacadeScript',
+                    'script' => "document.getElementById(" . json_encode($this->getIdOfDeepChat()) . ")?.startNewConversation?.();"
+                ]
+            ]), 'newConversation', $this->allowToStartNewConversation);
+        }
+        return $this->buttonToStartNewConversation;
+    }
+
+    /**
+     * Returns the built-in button that opens the saved conversation picker.
+     *
+     * @return Button
+     */
+    public function getButtonToContinueConversation() : Button
+    {
+        if ($this->buttonToContinueConversation !== null) {
+            return $this->buttonToContinueConversation;
+        }
+
+        $translator = $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator();
+        $caption = $translator->translate('WIDGET.AICHAT.CONTINUE_CAPTION');
+        $idPrefix = 'chat_history_' . substr(hash('sha256', $this->getId()), 0, 16) . '_';
+        $ownerFilter = ['expression' => 'USER__USERNAME', 'comparator' => '==', 'value' => '=User()'];
+        $typeFilter = ['expression' => 'TYPE', 'comparator' => '==', 'value' => 'agent'];
+        $chatElementId = json_encode('[#element_id:' . $this->getId() . '#]', JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $deepChatId = json_encode($this->getIdOfDeepChat(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $uxon = new UxonObject([
+            'caption' => $caption,
+            'hint' => $translator->translate('WIDGET.AICHAT.CONTINUE_HINT'),
+            'icon' => 'history',
+            'object_alias' => 'axenox.GenAI.AI_CONVERSATION',
+            'action' => [
+                'alias' => 'exface.Core.ShowDialog',
+                'prefill_with_input_data' => true,
+                'prefill_data_refresh' => 'never',
+                'prefill_with_filter_context' => false,
+                'widget' => [
+                    'widget_type' => 'Dialog',
+                    'caption' => $caption,
+                    'cacheable' => false,
+                    'widgets' => [[
+                        'widget_type' => 'DataTableResponsive',
+                        'id' => $idPrefix . 'conversations',
+                        'hide_caption' => true,
+                        'multi_select' => false,
+                        'paginate' => true,
+                        'filters' => [
+                            ['attribute_alias' => 'AI_AGENT__ALIAS_WITH_NS', 'comparator' => '==', 'hidden' => true, 'required' => true],
+                            ['attribute_alias' => 'TITLE'],
+                            ['attribute_alias' => 'DATE', 'widget_type' => 'RangeFilter']
+                        ],
+                        'lazy_loading_action' => [
+                            'alias' => 'exface.Core.ReadData',
+                            'update_filter_context' => false,
+                            'filters' => ['operator' => 'AND', 'conditions' => [$ownerFilter, $typeFilter]],
+                        ],
+                        'columns' => [
+                            ['attribute_alias' => 'STARTED_ON'],
+                            ['attribute_alias' => 'TITLE'],
+                            [
+                                'attribute_alias' => 'AI_MESSAGE__UID:COUNT', 
+                                'caption' => $translator->translate('WIDGET.AICHAT.CONTINUE_MSG_COUNT'),
+                                'hint' => $translator->translate('WIDGET.AICHAT.CONTINUE_MSG_COUNT_HINT'),
+                            ],
+                        ],
+                        'sorters' => [
+                            ['attribute_alias' => 'STARTED_ON', 'direction' => 'DESC'],
+                            ['attribute_alias' => 'UID', 'direction' => 'DESC'],
+                        ],
+                    ]],
+                    'buttons' => [
+                        [
+                            'caption' => $caption,
+                            'hint' => $translator->translate('WIDGET.AICHAT.RESUME_SELECTED_HINT'),
+                            'icon' => 'play',
+                            'input_widget_id' => $idPrefix . 'conversations',
+                            'visibility' => WidgetVisibilityDataType::PROMOTED,
+                            'align' => EXF_ALIGN_OPPOSITE,
+                            'action' => [
+                                'alias' => 'exface.Core.CustomFacadeScript',
+                                'input_rows_min' => 1,
+                                'input_rows_max' => 1,
+                                'script' => <<<JS
+(() => {
+    const chat = document.getElementById({$chatElementId})?.querySelector('deep-chat')
+        ?? document.getElementById({$deepChatId});
+    chat.setConversationId(requestData.rows[0].UID);
+})()
+JS,
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ]);
+        
+        return $this->buttonToContinueConversation ??= $this->createConversationButton(
+            $uxon,
+            'continueConversation',
+            $this->allowToContinueConversation && $this->agentAlias !== null && $this->agentAlias !== ''
+        );
+    }
+
+    /**
+     * Returns the built-in button that opens the rating dialog.
+     *
+     * @return Button
+     */
+    public function getButtonToRateConversation() : Button
+    {
+        if ($this->buttonToRateConversation === null) {
+            $translator = $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator();
+            $this->buttonToRateConversation = $this->createConversationButton(new UxonObject([
+                'object_alias' => 'axenox.GenAI.AI_CONVERSATION',
+                'action' => [
+                    'alias' => self::RATE_ACTION,
+                    'prefill_data_refresh' => 'always'
+                ]
+            ]), 'rateConversation', $this->allowToRateConversation);
+        }
+        return $this->buttonToRateConversation;
+    }
+
+    /**
+     * Creates a chat button without inserting it into a button group.
+     *
+     * @param UxonObject $uxon Button configuration.
+     * @param string $widgetIdSuffix Suffix identifying the button within the chat.
+     * @param bool $useToolbar Whether to use the toolbar as the button's parent.
+     * @return Button
+     */
+    private function createConversationButton(UxonObject $uxon, string $widgetIdSuffix, bool $useToolbar) : Button
+    {
+        if ($useToolbar) {
+            // Use the toolbar parent for IDs, without initializing the other built-in buttons.
+            $initialized = $this->chatButtonsInitialized;
+            $this->chatButtonsInitialized = true;
+            try {
+                $button = $this->getToolbarMain()->getButtonGroupFirst(EXF_ALIGN_DEFAULT)->createButton($uxon);
+            } finally {
+                $this->chatButtonsInitialized = $initialized;
+            }
+            $button->setId($this->getPage()->generateWidgetId($button, $widgetIdSuffix, false));
+        } else {
+            $button = WidgetFactory::createFromUxon($this->getPage(), $uxon, $this, $this->getButtonWidgetType());
+        }
+        $button->setInputWidget($this);
+        return $button;
+    }
+
+    /**
+     * Supplies the active agent to the picker or the conversation UID to the rating dialog.
+     *
+     * {@inheritDoc}
+     * @see InputCustom::getScriptToGetData()
+     * @param ActionInterface|null $action
+     * @return string|null
      */
     public function getScriptToGetData(?ActionInterface $action) : ?string
     {
+        if ($action !== null && $this->buttonToContinueConversation !== null
+            && $action->isDefinedInWidget() && $action->getWidgetDefinedIn() === $this->buttonToContinueConversation) {
+            $chatId = json_encode($this->getIdOfDeepChat(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+            $objectId = json_encode($action->getMetaObject()->getId());
+            return <<<JS
+(() => {
+    const agent = document.getElementById({$chatId})?.getAgentSelector?.();
+    return {
+        oId: {$objectId},
+        rows: [],
+        filters: {
+            operator: 'AND',
+            conditions: [{expression: 'AI_AGENT__ALIAS_WITH_NS', comparator: '==', value: agent?.split(':', 1)[0] ?? ''}]
+        }
+    };
+})()
+JS;
+        }
         if ($action === null || strcasecmp($action->getAliasWithNamespace(), self::RATE_ACTION) !== 0) {
             return $action === null ? null : parent::getScriptToGetData($action);
         }
@@ -184,10 +440,17 @@ JS;
 
     /**
      * Builds the chat element and opts its text messages into Markian rendering.
+     *
+     * @return string
      */
     protected function buildHtmlDeepChat() : string
     {
         $introMessage = htmlspecialchars($this->getIntroMessage(), ENT_QUOTES, 'UTF-8');
+        $loadingLabel = htmlspecialchars(
+            $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator()->translate('WIDGET.AICHAT.HISTORY_LOADING'),
+            ENT_QUOTES,
+            'UTF-8'
+        );
         return <<<HTML
 
         <div class="deep-chat-wrapper" style="height: 100%">
@@ -196,7 +459,7 @@ JS;
                 id='{$this->getIdOfDeepChat()}'
                 class='exf-aichat'
                 connect='{
-                    "url": "{$this->getAiChatFacade()->buildUrlToFacade()}/{$this->getAgentAlias()}/deepchat",
+                    "url": "{$this->getChatEndpointPath()}/{$this->getAgentAlias()}/deepchat",
                     "method": "POST",
                     "additionalBodyProps": {
                         "object": "{$this->getMetaObject()->getAliasWithNamespace()}",
@@ -214,6 +477,7 @@ JS;
                 }'
 
                 introMessage='{$introMessage}'
+                requestBodyLimits='{"maxMessages": 1}'
                 remarkable='{"exfMarkian": true}'
                 chatStyle='{"background": "transparent", "border": "none"}'
                 messageStyles='{
@@ -232,6 +496,8 @@ JS;
                     }
                   }'
             ></deep-chat>
+            <div class="exf-aichat-history-loading" aria-hidden="true" hidden><span>{$loadingLabel}</span></div>
+            <div class="exf-aichat-history-status" role="status"></div>
 
         </div>
     HTML;
@@ -239,6 +505,8 @@ JS;
 
     /**
      * Initializes the chat history, reset control and code copy buttons.
+     *
+     * @return string
      */
     protected function buildJsDeepChatInit() : string
     {
@@ -247,15 +515,27 @@ JS;
             $suggestions .= ($suggestions ? ', ' : '') . "{ html: `<button class=\"deep-chat-button deep-chat-suggestion-button\" style=\"border-style: dashed\">{$s}</button>`, role: 'ai' }";
         }
         $chatId = json_encode($this->getIdOfDeepChat());
+        $agentSelector = json_encode($this->getAgentAlias(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $chatUrl = json_encode($this->getChatEndpointPath(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $introMessage = json_encode($this->getIntroMessage(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $loadError = json_encode(
+            $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator()->translate('WIDGET.AICHAT.RESUME_ERROR'),
+            JSON_HEX_TAG | JSON_THROW_ON_ERROR
+        );
         $requestDataJs = '';
         if ($this->isBoundToAttribute()) {
             $objectId = json_encode($this->getMetaObject()->getId());
             $attribute = json_encode($this->getAttributeAlias());
             $requestDataJs = <<<JS
-                requestDetails.body.data = {
+                const data = {
                     oId: {$objectId},
                     rows: [{ [{$attribute}]: $(chat).data('exf-value') }]
                 };
+                if (body instanceof FormData) {
+                    body.set('data', JSON.stringify(data));
+                } else {
+                    body.data = data;
+                }
 JS;
         }
 
@@ -268,18 +548,40 @@ JS;
               return;
             }
             
-            function initChat(chat) {
+            const chatUrl = {$chatUrl};
+            const defaultAgent = {$agentSelector};
+            const introMessage = {$introMessage};
+            let activeChat = chat;
+
+            function initChat(chat, agent = defaultAgent, history = null, conversationId = null) {
                 if (chat.startNewConversation) return;
+                let historyRequest = null;
+                let requestedUid = null;
+                let historyLoadFailed = false;
+                const isSubmitLocked = () => Boolean(chat.exfSubmitDisabled || historyRequest || historyLoadFailed);
                 const applySubmitState = () => {
-                    if (chat.exfSubmitDisabled !== undefined) {
-                        chat.disableSubmitButton(chat.exfSubmitDisabled);
+                    const indicator = chat.nextElementSibling;
+                    if (indicator?.classList.contains('exf-aichat-history-loading')) {
+                        indicator.hidden = historyRequest === null;
+                        const status = indicator.nextElementSibling;
+                        const message = indicator.hidden ? '' : indicator.textContent;
+                        if (status.textContent !== message) status.textContent = message;
                     }
+                    chat.disableSubmitButton(isSubmitLocked());
                 };
+                chat.applySubmitState = applySubmitState;
                 chat.addEventListener('render', applySubmitState, {once: true});
-                applySubmitState();
-                chat.history = [{$suggestions}];
+                if (chat.exfSubmitDisabled) applySubmitState();
+                chat.validateInput = (text, files, programmatic) =>
+                    !isSubmitLocked() && Boolean(programmatic || text?.trim() || files?.length);
+                chat.history = history ?? [{$suggestions}];
                 chat.requestInterceptor = (requestDetails) => {
-                    requestDetails.body.conversation = chat.conversationId ?? null;
+                    const body = requestDetails.body;
+                    if (body instanceof FormData) {
+                        if (chat.conversationId) body.set('conversation', chat.conversationId);
+                    } else {
+                        body.conversation = chat.conversationId ?? null;
+                    }
                     {$requestDataJs}
                     return requestDetails;
                 };
@@ -288,20 +590,88 @@ JS;
                         message.error = message.errorMessage;
                     }
                     if (!message.error && message.conversation) {
-                        chat.conversationId = message.conversation;
+                        conversationId = message.conversation;
                     }
                     return [message, ...(Array.isArray(message.additionalMessages) ? message.additionalMessages : [])];
                 };
-                chat.startNewConversation = () => {
-                    // A late reply stays attached to the old Deep Chat instance.
+                function replaceChat(nextAgent, uid = null, messages = null, resolvedAgent = nextAgent) {
+                    if (chat !== activeChat || !chat.isConnected) return;
+                    // Pending history loads and replies belong to the old instance.
+                    historyRequest?.abort();
                     const replacement = chat.cloneNode(false);
+                    const connect = JSON.parse(chat.getAttribute('connect'));
+                    connect.url = chatUrl + '/' + encodeURIComponent(resolvedAgent) + '/deepchat';
+                    replacement.setAttribute('connect', JSON.stringify(connect));
+                    if (uid === null) {
+                        replacement.setAttribute('introMessage', introMessage);
+                    } else {
+                        replacement.removeAttribute('introMessage');
+                    }
                     replacement.exfSubmitDisabled = chat.exfSubmitDisabled;
                     $(replacement).data('exf-value', $(chat).data('exf-value'));
                     chat.copyObserver?.disconnect();
-                    initChat(replacement);
+                    initChat(replacement, nextAgent, messages, uid);
+                    activeChat = replacement;
                     chat.replaceWith(replacement);
+                    replacement.applySubmitState();
                     {$this->getScriptToResize()}
+                }
+
+                chat.startNewConversation = () => {
+                    if (chat !== activeChat) return activeChat.startNewConversation();
+                    replaceChat(agent);
                 };
+                chat.getAgentSelector = () => chat === activeChat ? agent : activeChat.getAgentSelector();
+                chat.selectAgent = (nextAgent) => {
+                    if (chat !== activeChat) return activeChat.selectAgent(nextAgent);
+                    if (typeof nextAgent === 'string' && nextAgent && nextAgent !== agent) {
+                        replaceChat(nextAgent);
+                    }
+                };
+                chat.setConversationId = async (uid) => {
+                    if (chat !== activeChat) return activeChat.setConversationId(uid);
+                    if (typeof uid !== 'string' || !uid || uid === requestedUid || !chat.isConnected) return null;
+                    historyRequest?.abort();
+                    if (uid === conversationId) {
+                        historyRequest = null;
+                        requestedUid = null;
+                        historyLoadFailed = false;
+                        applySubmitState();
+                        return true;
+                    }
+                    const request = new AbortController();
+                    historyRequest = request;
+                    requestedUid = uid;
+                    historyLoadFailed = false;
+                    applySubmitState();
+                    try {
+                        const url = chatUrl + '/' + encodeURIComponent(agent) + '/history?conversation=' + encodeURIComponent(uid);
+                        const response = await fetch(url, {signal: request.signal});
+                        if (!response.ok) throw new Error('Chat history request failed (' + response.status + ').');
+                        const messages = await response.json();
+                        if (!Array.isArray(messages)) throw new Error('Invalid chat history response.');
+                        const resolvedAgent = response.headers.get('X-AiChat-Agent') || agent;
+                        if (request.signal.aborted || historyRequest !== request || !chat.isConnected) return null;
+                        replaceChat(agent, uid, messages, resolvedAgent);
+                        return true;
+                    } catch (error) {
+                        if (request.signal.aborted || historyRequest !== request || !chat.isConnected) return null;
+                        console.error('Could not load chat history', error);
+                        historyLoadFailed = true;
+                        chat.addMessage({error: {$loadError}});
+                        return false;
+                    } finally {
+                        if (historyRequest === request) {
+                            historyRequest = null;
+                            requestedUid = null;
+                            if (chat.isConnected) applySubmitState();
+                        }
+                    }
+                };
+                Object.defineProperty(chat, 'conversationId', {
+                    get: () => chat === activeChat ? conversationId : activeChat.conversationId,
+                    set: (uid) => { chat.setConversationId(uid); }
+                });
                 initPreCopyObserver(chat);
             }
             
@@ -439,9 +809,14 @@ JS;
                 waitForShadowRoot();
             }
             
-            customElements.whenDefined('deep-chat').then(() => {
+            const initConnectedChat = () => {
                 if (chat.isConnected) initChat(chat);
-            });
+            };
+            if (customElements.get('deep-chat')) {
+                initConnectedChat();
+            } else {
+                customElements.whenDefined('deep-chat').then(initConnectedChat);
+            }
         
         })();        
 
@@ -521,11 +896,14 @@ JS;
 
 
     /**
-     * Show the New conversation button to let users start a separate chat with the same agent.
+     * Show the New chat button to let users start a separate chat with the same agent.
      * 
      * @uxon-property allow_to_start_new_conversation
      * @uxon-type boolean
      * @uxon-default true
+     * 
+     * @param bool $value
+     * @return AIChat
      */
     protected function setAllowToStartNewConversation(bool $value) : AIChat
     {
@@ -539,6 +917,9 @@ JS;
      * @uxon-property allow_to_rate_conversation
      * @uxon-type boolean
      * @uxon-default true
+     * 
+     * @param bool $value
+     * @return AIChat
      */
     protected function setAllowToRateConversation(bool $value) : AIChat
     {
@@ -547,10 +928,31 @@ JS;
     }
 
     /**
+     * Show the Load chat button to reopen saved chats with the selected agent.
+     * 
+     * Conversations saved with another version are listed but cannot be continued.
+     * 
+     * @uxon-property allow_to_continue_conversation
+     * @uxon-type boolean
+     * @uxon-default true
+     * 
+     * @param bool $value
+     * @return AIChat
+     */
+    protected function setAllowToContinueConversation(bool $value) : AIChat
+    {
+        $this->allowToContinueConversation = $value;
+        return $this;
+    }
+
+    /**
      * Show an introductory Markdown note at the start of each new conversation.
      * 
      * @uxon-property intro_message
      * @uxon-type string
+     * 
+     * @param string $var Markdown text for the introductory note.
+     * @return AIChat
      */
     protected function setIntroMessage(string $var) : AIChat
     {
@@ -650,6 +1052,11 @@ JS;
         return json_encode($config, JSON_UNESCAPED_SLASHES) ?: 'true';
     }
 
+    /**
+     * Returns the Deep Chat intro configuration as JSON.
+     *
+     * @return string
+     */
     protected function getIntroMessage() : string
     {
         $text = $this->introMessage;

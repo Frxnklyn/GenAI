@@ -1,0 +1,11 @@
+{
+    "WIDGET.AICHAT.NEW_CAPTION": "New chat",
+    "WIDGET.AICHAT.NEW_HINT": "Start a new chat without deleting the current conversation.",
+    "WIDGET.AICHAT.CONTINUE_CAPTION": "Load chat",
+    "WIDGET.AICHAT.CONTINUE_HINT": "Browse your previous conversations with this agent.",
+    "WIDGET.AICHAT.CONTINUE_MSG_COUNT": "Msg.",
+    "WIDGET.AICHAT.CONTINUE_MSG_COUNT_HINT": "Number of messages in this conversation.",
+    "WIDGET.AICHAT.RESUME_SELECTED_HINT": "Load the selected conversation into this chat.",
+    "WIDGET.AICHAT.RESUME_ERROR": "Could not load this conversation. Select a conversation saved with the current agent version or start a new one.",
+    "WIDGET.AICHAT.HISTORY_LOADING": "Loading conversation..."
+}
