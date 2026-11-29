@@ -67,7 +67,7 @@
         {
             "_EXPORT_SUMMARY": "AI conversation: Rate [AiConversationRateDialog]",
             "CREATED_ON": "2025-09-24 14:40:13",
-            "MODIFIED_ON": "2025-09-24 15:00:50",
+            "MODIFIED_ON": "2026-11-28 17:17:21",
             "CREATED_BY_USER": "0x31000000000000000000000000000000",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x11f0b4399da892eeb439025041000001",
@@ -75,7 +75,7 @@
             "ACTION_PROTOTYPE": "exface/core/Actions/ShowDialog.php",
             "ALIAS": "AiConversationRateDialog",
             "NAME": "Rate",
-            "SHORT_DESCRIPTION": "",
+            "SHORT_DESCRIPTION": "Rate this conversation or edit your rating.",
             "CONFIG_UXON": {
                 "input_rows_min": 1,
                 "input_rows_max": 1,
