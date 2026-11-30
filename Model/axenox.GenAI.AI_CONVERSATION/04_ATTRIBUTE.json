@@ -1195,7 +1195,7 @@
         {
             "_EXPORT_SUMMARY": "Started on [STARTED_ON]",
             "CREATED_ON": "2026-11-28 17:00:54",
-            "MODIFIED_ON": "2026-11-28 17:01:50",
+            "MODIFIED_ON": "2026-11-30 11:50:04",
             "CREATED_BY_USER": "0x31000000000000000000000000000000",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x11f1a391e4491116a391025041000001",
@@ -1205,7 +1205,7 @@
             "DEFAULT_AGGREGATE_FUNCTION": "",
             "VALUE_LIST_DELIMITER": ",",
             "READABLEFLAG": 1,
-            "WRITABLEFLAG": 1,
+            "WRITABLEFLAG": 0,
             "SYSTEMFLAG": 0,
             "DEFAULT_EDITOR_UXON": null,
             "COPY_WITH_RELATED_OBJECT": 0,
