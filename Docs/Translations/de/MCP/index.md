@@ -190,7 +190,7 @@ Für den Endpoint `ide_mcp_server` mit dem oben gezeigten Tool `SearchModelCompo
 ```
 
 Der Smoke-Test prüft generierte Schema-Metadaten, die Umwandlung benannter in positionale
-Argumente, einen echten schreibgeschützten Aufruf von `ModelSearchTool`, die SDK-Ablehnung
+Argumente, echte schreibgeschützte Aufrufe von `ModelSearchTool` mit Text und Zahlen, die SDK-Ablehnung
 fehlender, falsch typisierter und unbekannter Argumente, korrigierbare Tool-Fehler, die weitere
 Verarbeitung nach Fehlern und sauberes `STDOUT`. `ModelSearchTool` deklariert derzeit weder
 Enum-Werte noch Standardwerte für Argumente. Diese Schemafälle benötigen daher ein konfiguriertes

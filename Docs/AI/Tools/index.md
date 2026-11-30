@@ -87,6 +87,8 @@ The built-in argument templates are used when `arguments` is omitted. Override t
 
 ### Shared argument binding
 
+Search arguments that accept numbers search their text representation. Pass a string if exact formatting matters, for example `00123` or `12.50`. To restrict a search argument to a specific type, configure its `data_type` or provide an explicit `custom_properties.json_schema`.
+
 Every tool exposes `normalizeArguments()`, implemented by `AbstractAiTool`. Agent and MCP calls
 use it through the shared task handler; concept and nested tool calls use the same method before
 `invoke()`. Concrete tools receive a complete positional list and do not supply their own defaults.
@@ -318,7 +320,7 @@ replacement text
 | --- | --- | --- |
 | `path` | Yes | Folder or folder pattern to search. |
 | `name` | No | Filename glob; defaults to all files. |
-| `query` | No | Text or regular expression to find in file contents. |
+| `query` | No | Text, number, or regular expression to find in file contents. |
 
 **How to use.** The model supplies a folder pattern, an optional filename glob, and an optional content query. A single `*` matches one path segment and `**` can span multiple levels. Without `**`, only files directly inside the matched folders are searched, not their subfolders. With the default vendor base, `*` searches files directly inside first-level vendor folders, while `exface/core/Docs/**` searches the core documentation recursively. Use `include_extract_line` to control whether matching lines are included.
 
@@ -346,7 +348,7 @@ The full result starts with a search summary. Extracts include source line numbe
 | Argument | Required | Description |
 | --- | --- | --- |
 | `connection` | Yes | UID or namespaced alias of the SQL data connection. |
-| `data_address_search` | No | Case-insensitive text to search for in metaobject data addresses. |
+| `data_address_search` | No | Text or number to find in metaobject data addresses, ignoring case. |
 
 **How to use.** Pass the configured connection UID or alias. Omit `data_address_search` to retrieve all table-like objects on the connection. To limit a large schema, pass literal text contained in the physical table addresses: for example, `dbo.` selects objects in the `dbo` schema and `order_` selects objects whose addresses contain that table-name fragment.
 
@@ -418,7 +420,7 @@ The full result starts with a search summary. Extracts include source line numbe
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `object_name` | Yes | Value matched exactly against the first configured DataSheet column. |
+| `object_name` | Yes | Text or number matched exactly against the first configured DataSheet column. |
 
 **Default search configuration.** The first configured column is always used as the search attribute and is also returned in the result. The default object is `exface.Core.OBJECT`; its first column and search attribute is `NAME`. The remaining default returned attributes are `UID`, `ALIAS`, `ALIAS_WITH_NS`, `LABEL`, `SHORT_DESCRIPTION`, `APP`, `READABLE_FLAG`, `WRITABLE_FLAG`, `DATA_SOURCE`, `PARENT_OBJECT`, `HAS_DEFAULT_EDITOR`, and `INHERIT_DATA_SOURCE_BASE_OBJECT`.
 
@@ -534,7 +536,7 @@ The full result starts with a search summary. Extracts include source line numbe
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `query` | No | Text to find in either note topics or note bodies. Leave empty to return all notes. |
+| `query` | No | Text or number to find in either note topics or note bodies. Leave empty to return all notes. |
 | `type` | No | Storage type: `all` (default), `memory`, or `suggestion`. This is not a subject category; terms such as `attribute` belong in `query`. Unknown values are treated as `all`. |
 
 **Result and limits.** Each match includes its UID, type, topic, and a single-line excerpt limited by `excerpt_length`. The excerpt is centered around the search text when it occurs literally in the note, helping the model select the relevant UID before calling `NotesReadTool` for the complete content. The tool never searches notes belonging to another user or agent.
@@ -618,7 +620,7 @@ The full result starts with a search summary. Extracts include source line numbe
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `search_term` | Yes | Object UID, fully qualified alias, partial alias, or name. |
+| `search_term` | Yes | Object UID, fully qualified alias, or text or number to find in object names and aliases. |
 
 **How to use.** The model supplies a UID, fully qualified alias, partial alias, or human-readable name. Values beginning with `0x` are treated as UIDs, likely full aliases are matched exactly, and other values search object names and aliases.
 
@@ -636,7 +638,7 @@ The full result starts with a search summary. Extracts include source line numbe
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `search_query` | Yes | Search term for the model search. |
+| `search_query` | Yes | Text or number to find in model UXON. |
 | `component` | No | Exact component type filter, such as `object`, `attribute`, `page`, or `action`. Uses Core's `ModelComponentDataType` enum, with all installed Component Registry keys, as in `ModelComponentInfoTool`. |
 | `rows_limit` | No | Optional maximum row count. Defaults to `50`. |
 | `rows_offset` | No | Optional pagination offset. Defaults to `0`. |
@@ -682,7 +684,7 @@ The full result starts with a search summary. Extracts include source line numbe
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `search_query` | Yes | Prototype alias without namespace. |
+| `search_query` | Yes | Text or number to find in prototype aliases without namespaces. |
 | `component` | Yes | Searchable component type, such as `action`, `behavior`, or `data_type`. |
 | `rows_limit` | No | Optional maximum row count. Defaults to `50`. |
 | `rows_offset` | No | Optional pagination offset. Defaults to `0`. |

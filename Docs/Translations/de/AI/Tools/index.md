@@ -88,6 +88,8 @@ Werden `arguments` weggelassen, kommen die integrierten Argumentvorlagen zum Ein
 
 ### Gemeinsame Argumentbindung
 
+Suchargumente, die Zahlen akzeptieren, suchen nach deren Textdarstellung. Übergeben Sie eine Zeichenkette, wenn die genaue Schreibweise wichtig ist, zum Beispiel `00123` oder `12.50`. Um ein Suchargument auf einen bestimmten Typ zu beschränken, konfigurieren Sie `data_type` oder geben Sie ein eigenes Schema unter `custom_properties.json_schema` an.
+
 Jedes Tool stellt `normalizeArguments()` bereit, implementiert durch `AbstractAiTool`. Agenten-
 und MCP-Aufrufe verwenden die Methode ueber den gemeinsamen Task-Handler; Concepts und
 verschachtelte Tool-Aufrufe verwenden sie ebenfalls vor `invoke()`. Konkrete Tools erhalten
@@ -324,7 +326,7 @@ replacement text
 | --- | --- | --- |
 | `path` | Ja | Zu durchsuchendes Verzeichnis oder Verzeichnismuster. |
 | `name` | Nein | Glob-Muster für Dateinamen; standardmäßig alle Dateien. |
-| `query` | Nein | Text oder regulärer Ausdruck, der in Dateiinhalten gesucht werden soll. |
+| `query` | Nein | Text, Zahl oder regulärer Ausdruck für die Suche in Dateiinhalten. |
 
 **Verwendung.** Das Modell übergibt ein Verzeichnismuster, optional ein Glob-Muster für Dateinamen und optional eine Inhaltssuche. Ein einzelnes `*` entspricht einem Pfadsegment, während `**` mehrere Ebenen umfassen kann. Ohne `**` werden nur Dateien direkt in den passenden Verzeichnissen durchsucht, nicht deren Unterverzeichnisse. Mit dem standardmäßigen Vendor-Basisverzeichnis durchsucht `*` Dateien direkt in Vendor-Verzeichnissen der ersten Ebene, während `exface/core/Docs/**` die Core-Dokumentation rekursiv durchsucht. Mit `include_extract_line` legen Sie fest, ob passende Zeilen ausgegeben werden.
 
@@ -352,7 +354,7 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
 | `connection` | Ja | UID oder namespaced Alias der SQL-Datenverbindung. |
-| `data_address_search` | Nein | Text, nach dem ohne Beachtung der Groß-/Kleinschreibung in Metaobjekt-Datenadressen gesucht wird. |
+| `data_address_search` | Nein | Text oder Zahl für die Suche in Metaobjekt-Datenadressen, ohne Beachtung der Groß-/Kleinschreibung. |
 
 **Verwendung.** Übergeben Sie UID oder Alias der konfigurierten Verbindung. Lassen Sie `data_address_search` weg, um alle tabellenartigen Objekte der Verbindung abzurufen. Um ein großes Schema einzuschränken, übergeben Sie Text, der in den physischen Tabellenadressen enthalten ist: Beispielsweise wählt `dbo.` Objekte im Schema `dbo` aus und `order_` Objekte, deren Adressen dieses Tabellennamenfragment enthalten.
 
@@ -424,7 +426,7 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
-| `object_name` | Ja | Wert, der exakt mit der ersten konfigurierten DataSheet-Spalte verglichen wird. |
+| `object_name` | Ja | Text oder Zahl für einen exakten Vergleich mit der ersten konfigurierten DataSheet-Spalte. |
 
 **Standard-Suchkonfiguration.** Die erste konfigurierte Spalte wird immer als Suchattribut verwendet und ebenfalls im Ergebnis zurückgegeben. Das Standardobjekt ist `exface.Core.OBJECT`; seine erste Spalte und sein Suchattribut ist `NAME`. Die weiteren standardmäßig zurückgegebenen Attribute sind `UID`, `ALIAS`, `ALIAS_WITH_NS`, `LABEL`, `SHORT_DESCRIPTION`, `APP`, `READABLE_FLAG`, `WRITABLE_FLAG`, `DATA_SOURCE`, `PARENT_OBJECT`, `HAS_DEFAULT_EDITOR` und `INHERIT_DATA_SOURCE_BASE_OBJECT`.
 
@@ -540,7 +542,7 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
-| `query` | Nein | Text, der in Notizthemen oder Notiztexten gesucht wird. Leer lassen, um alle Notizen zurückzugeben. |
+| `query` | Nein | Text oder Zahl für die Suche in Notizthemen oder Notiztexten. Leer lassen, um alle Notizen zurückzugeben. |
 | `type` | Nein | Speichertyp: `all` (Standardwert), `memory` oder `suggestion`. Dies ist keine thematische Kategorie; Begriffe wie `attribute` gehören in `query`. Unbekannte Werte werden wie `all` behandelt. |
 
 **Ergebnis und Grenzen.** Jeder Treffer enthält UID, Typ, Thema und einen durch `excerpt_length` begrenzten einzeiligen Auszug. Wenn der Suchtext wörtlich im Notiztext vorkommt, wird der Auszug um ihn herum gebildet. So kann das Modell die relevante UID auswählen, bevor es den vollständigen Inhalt mit `NotesReadTool` lädt. Das Tool durchsucht niemals Notizen eines anderen Benutzers oder Agenten.
@@ -624,7 +626,7 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
-| `search_term` | Ja | Objekt-UID, vollständig qualifizierter Alias, Teilalias oder Name. |
+| `search_term` | Ja | Objekt-UID, vollständig qualifizierter Alias oder Text oder Zahl für die Suche in Objektnamen und -aliasen. |
 
 **Verwendung.** Das Modell übergibt eine UID, einen vollständig qualifizierten Alias, einen Teilalias oder einen menschenlesbaren Namen. Werte, die mit `0x` beginnen, werden als UIDs behandelt. Wahrscheinliche vollständige Aliasse werden exakt abgeglichen; andere Werte durchsuchen Objektnamen und -aliasse.
 
@@ -642,7 +644,7 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
-| `search_query` | Ja | Suchbegriff für die Modellsuche. |
+| `search_query` | Ja | Text oder Zahl für die Suche im Modell-UXON. |
 | `component` | Nein | Exakter Komponententypfilter, beispielsweise `object`, `attribute`, `page` oder `action`. Verwendet wie `ModelComponentInfoTool` den Core-Enum `ModelComponentDataType` mit allen installierten Schlüsseln der Component Registry. |
 | `rows_limit` | Nein | Optionale maximale Zeilenanzahl. Standard ist `50`. |
 | `rows_offset` | Nein | Optionaler Pagination-Offset. Standard ist `0`. |
@@ -688,7 +690,7 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
-| `search_query` | Ja | Prototypalias ohne Namespace. |
+| `search_query` | Ja | Text oder Zahl für die Suche in Prototypaliasen ohne Namespace. |
 | `component` | Ja | Durchsuchbarer Komponententyp, beispielsweise `action`, `behavior` oder `data_type`. |
 | `rows_limit` | Nein | Optionale maximale Zeilenanzahl. Standard ist `50`. |
 | `rows_offset` | Nein | Optionaler Pagination-Offset. Standard ist `0`. |

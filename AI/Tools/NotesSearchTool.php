@@ -2,6 +2,7 @@
 namespace axenox\GenAI\AI\Tools;
 
 use axenox\GenAI\AI\Traits\NotesToolTrait;
+use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\DataTypes\AiNoteTypeDataType;
@@ -33,6 +34,7 @@ use exface\Core\Interfaces\WorkbenchInterface;
 class NotesSearchTool extends AbstractAiTool
 {
     use NotesToolTrait;
+    use SearchToolTrait;
 
     public const ARG_QUERY = 'query';
     public const ARG_NOTE_TYPE = 'note_type';
@@ -48,7 +50,7 @@ class NotesSearchTool extends AbstractAiTool
      */
     public function invoke(AiTaskHandlerInterface $agent, TaskInterface $prompt, array $arguments): AiToolResultInterface
     {
-        $query = trim((string) $arguments[0]);
+        $query = trim($this->stringifySearchQuery($arguments[0]));
         $type = (string) $arguments[1];
         if (! in_array($type, [self::TYPE_ALL, AiNoteTypeDataType::MEMORY, AiNoteTypeDataType::SUGGESTION], true)) {
             throw new AiToolRuntimeError(
@@ -134,9 +136,8 @@ class NotesSearchTool extends AbstractAiTool
     {
         $self = new self($workbench);
         return [
-            (new ServiceParameter($self))
-                ->setName(self::ARG_QUERY)
-                ->setDescription('Text to find in note topics or note bodies. Leave empty to read all notes.'),
+            self::createSearchQueryParameter($self, self::ARG_QUERY)
+                ->setDescription('Text or number to find in note topics or note bodies. Leave empty to read all notes.'),
             (new ServiceParameter($self))
                 ->setDataType(new UxonObject([
                     'alias' => 'exface.Core.GenericStringEnum',

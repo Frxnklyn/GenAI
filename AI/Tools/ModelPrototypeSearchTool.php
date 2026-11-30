@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
@@ -35,6 +36,8 @@ use exface\Core\Interfaces\WorkbenchInterface;
  */
 class ModelPrototypeSearchTool extends AbstractAiTool
 {
+    use SearchToolTrait;
+
     public const ARG_SEARCH_QUERY = 'search_query';
     public const ARG_COMPONENT = 'component';
     public const ARG_ROWS_LIMIT = 'rows_limit';
@@ -50,7 +53,8 @@ class ModelPrototypeSearchTool extends AbstractAiTool
     {
         list($query, $component, $rowsLimit, $rowsOffset) = $arguments;
         
-        if (! $query) {
+        $query = $this->stringifySearchQuery($query);
+        if ($query === '') {
             throw new AiToolRuntimeError($this, $prompt, 'Missing required argument: search_query');
         }
         if (! $component) {
@@ -126,9 +130,8 @@ MD;
         $searchableComponents = $workbench->getComponentRegistry()->getComponentKeys('search_prototype_data');
 
         return [
-            (new ServiceParameter($self))
-                ->setName(self::ARG_SEARCH_QUERY)
-                ->setDescription('Search term to find prototypes by alias (without namespace!)')
+            self::createSearchQueryParameter($self, self::ARG_SEARCH_QUERY)
+                ->setDescription('Text or number to find in prototype aliases (without namespace)')
                 ->setRequired(true)
                 ->setExamples([
                     'StateMachineBehavior',

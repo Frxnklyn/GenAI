@@ -2,6 +2,7 @@
 namespace axenox\GenAI\AI\Tools;
 
 use axenox\GenAI\AI\Traits\FileAccessToolTrait;
+use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
@@ -73,6 +74,7 @@ use Symfony\Component\Finder\Finder;
 class FileSearchTool extends AbstractAiTool
 {
     use FileAccessToolTrait;
+    use SearchToolTrait;
 
     public const ARG_PATH = 'path';
 
@@ -99,10 +101,9 @@ class FileSearchTool extends AbstractAiTool
                 ->setName(self::ARG_NAME)
                 ->setExamples(['*.php', '*Tool.php', 'Abstract*.php'])
                 ->setDescription('Optional filename pattern (glob), e.g. `*.php` or `*.{js,json}`. Defaults to all files.'),
-            (new ServiceParameter($self))
-                ->setName(self::ARG_QUERY)
+            self::createSearchQueryParameter($self, self::ARG_QUERY)
                 ->setExamples(['/->(dataCreate|dataUpdate|dataDelete)\\(.*/i'])
-                ->setDescription('Optional string or regular expression to search for in file contents.'),
+                ->setDescription('Optional text, number, or regular expression to search for in file contents.'),
         ];
     }
 
@@ -114,7 +115,7 @@ class FileSearchTool extends AbstractAiTool
     {
         $folderPattern = trim((string) $arguments[0]);
         $namePattern = trim((string) $arguments[1]);
-        $query = trim((string) $arguments[2]);
+        $query = trim($this->stringifySearchQuery($arguments[2]));
         $basePath = $this->getBasePathAbsolute();
 
         if ($folderPattern === '') {

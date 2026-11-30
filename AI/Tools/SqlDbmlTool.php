@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Common\DBML\SqlDbmlBuilder;
@@ -44,6 +45,8 @@ use exface\Core\Templates\Placeholders\FormulaPlaceholders;
  */
 class SqlDbmlTool extends AbstractAiTool
 {
+    use SearchToolTrait;
+
     public const ARG_CONNECTION = 'connection';
     public const ARG_DATA_ADDRESS_SEARCH = 'data_address_search';
     
@@ -56,7 +59,7 @@ class SqlDbmlTool extends AbstractAiTool
     public function invoke(AiTaskHandlerInterface $agent, TaskInterface $prompt, array $arguments): AiToolResultInterface
     {
         $connectionSelector = trim((string) $arguments[0]);
-        $dataAddressSearch = trim((string) $arguments[1]);
+        $dataAddressSearch = trim($this->stringifySearchQuery($arguments[1]));
         if ($connectionSelector === '') {
             throw new AiToolRuntimeError($this, $prompt, 'Missing required argument: `connection`.');
         }
@@ -178,9 +181,8 @@ class SqlDbmlTool extends AbstractAiTool
                 ->setName(self::ARG_CONNECTION)
                 ->setDescription('UID or namespaced alias of the SQL data connection')
                 ->setRequired(true),
-            (new ServiceParameter($self))
-                ->setName(self::ARG_DATA_ADDRESS_SEARCH)
-                ->setDescription('Optional case-insensitive text to search for in metaobject data addresses, such as `dbo.` or `order_`')
+            self::createSearchQueryParameter($self, self::ARG_DATA_ADDRESS_SEARCH)
+                ->setDescription('Optional text or number to find in metaobject data addresses, ignoring case (e.g. `dbo.` or `order_`)')
                 ->setRequired(false)
         ];
     }

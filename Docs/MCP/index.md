@@ -178,7 +178,7 @@ For the `ide_mcp_server` endpoint exposing the `SearchModelComponents` tool show
 ```
 
 The smoke test verifies generated schema metadata, named-to-positional argument normalization, a
-real read-only `ModelSearchTool` call, SDK rejection of missing, incorrectly typed and unknown
+real read-only `ModelSearchTool` calls with text and numeric queries, SDK rejection of missing, incorrectly typed and unknown
 arguments, recoverable tool errors, process recovery and clean `STDOUT`. `ModelSearchTool` currently
 declares neither enum values nor argument defaults, so those schema cases require a configured tool
 that publishes such metadata.

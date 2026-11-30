@@ -35,7 +35,7 @@ try {
         }
     }
 
-    foreach ($id in 1..8) {
+    foreach ($id in 1..11) {
         if (-not ($responses | Where-Object { $_.id -eq $id })) {
             throw "Missing JSON-RPC response for request id $id"
         }
@@ -50,9 +50,11 @@ try {
         throw "SearchModelComponents schema did not require search_query"
     }
 
-    $validCall = $responses | Where-Object { $_.id -eq 3 } | Select-Object -First 1
-    if ($validCall.result.isError -eq $true -or $null -ne $validCall.error) {
-        throw "The valid SearchModelComponents call failed"
+    foreach ($id in 3, 9, 10, 11) {
+        $validCall = $responses | Where-Object { $_.id -eq $id } | Select-Object -First 1
+        if ($null -eq $validCall.result -or $validCall.result.isError -eq $true -or $null -ne $validCall.error) {
+            throw "Valid SearchModelComponents call $id failed"
+        }
     }
 
     foreach ($id in 4, 5, 6) {

@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Exceptions\AiToolCriticalError;
@@ -9,7 +10,6 @@ use axenox\GenAI\Exceptions\AiToolRuntimeWarning;
 use axenox\GenAI\Interfaces\AiTaskHandlerInterface;
 use exface\Core\Interfaces\Tasks\TaskInterface;
 use axenox\GenAI\Interfaces\AiToolResultInterface;
-use exface\Core\CommonLogic\Actions\ServiceParameter;
 use exface\Core\DataTypes\ComparatorDataType;
 use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\Facades\DocsFacade\MarkdownPrinters\ObjectMarkdownPrinter;
@@ -39,6 +39,8 @@ use exface\Core\Interfaces\WorkbenchInterface;
  */
 class ModelObjectInfoTool extends AbstractAiTool
 {
+    use SearchToolTrait;
+
     public const ARG_SEARCH_TERM = 'search_term';
 
     /**
@@ -48,7 +50,7 @@ class ModelObjectInfoTool extends AbstractAiTool
     public function invoke(AiTaskHandlerInterface $agent, TaskInterface $prompt, array $arguments): AiToolResultInterface
     {
         $toolWarnings = [];
-        $searchTerm = trim((string) $arguments[0]);
+        $searchTerm = trim($this->stringifySearchQuery($arguments[0]));
         if ($searchTerm === '') {
             $error = new AiToolRuntimeError($this, $prompt, 'Missing required argument: `search_term`');
             return new AiToolResultString($this->getWorkbench(), $error->getMessage(), $this->getReturnDataType(), [], [$error]);
@@ -141,9 +143,8 @@ MD;
         $self = new self($workbench);
 
         return [
-            (new ServiceParameter($self))
-                ->setName(self::ARG_SEARCH_TERM)
-                ->setDescription('UID or namespaced alias of an object or a search term to look for in object names and aliases"')
+            self::createSearchQueryParameter($self, self::ARG_SEARCH_TERM)
+                ->setDescription('Object UID, namespaced alias, or text or number to find in object names and aliases')
                 ->setRequired(true)
                 ->setExamples([
                     'exface.Core.USER',

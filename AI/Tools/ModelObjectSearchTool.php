@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
@@ -8,7 +9,6 @@ use axenox\GenAI\Exceptions\AiToolRuntimeWarning;
 use axenox\GenAI\Interfaces\AiTaskHandlerInterface;
 use exface\Core\Interfaces\Tasks\TaskInterface;
 use axenox\GenAI\Interfaces\AiToolResultInterface;
-use exface\Core\CommonLogic\Actions\ServiceParameter;
 use exface\Core\DataTypes\ComparatorDataType;
 use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\CommonLogic\UxonObject;
@@ -34,6 +34,8 @@ use exface\Core\Interfaces\WorkbenchInterface;
  */
 class ModelObjectSearchTool extends AbstractAiTool
 {
+    use SearchToolTrait;
+
     public const ARG_OBJECT_NAME = 'object_name';
 
     /**
@@ -63,7 +65,7 @@ class ModelObjectSearchTool extends AbstractAiTool
      */
     public function invoke(AiTaskHandlerInterface $agent, TaskInterface $prompt, array $arguments): AiToolResultInterface
     {
-        $objectName = trim((string) $arguments[0]);
+        $objectName = trim($this->stringifySearchQuery($arguments[0]));
         if ($objectName === '') {
             throw new AiToolRuntimeError($this, $prompt, 'Missing required argument: object_name');
         }
@@ -112,9 +114,8 @@ MD;
         $self = new self($workbench);
 
         return [
-            (new ServiceParameter($self))
-                ->setName(self::ARG_OBJECT_NAME)
-                ->setDescription('Value matched exactly against the first configured DataSheet attribute.')
+            self::createSearchQueryParameter($self, self::ARG_OBJECT_NAME)
+                ->setDescription('Text or number matched exactly against the first configured DataSheet attribute.')
                 ->setRequired(true)
                 ->setExamples([
                     'User',

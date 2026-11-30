@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
@@ -43,6 +44,8 @@ use exface\Core\Interfaces\WorkbenchInterface;
  */
 class ModelSearchTool extends AbstractAiTool
 {
+    use SearchToolTrait;
+
     public const ARG_SEARCH_QUERY = 'search_query';
     public const ARG_COMPONENT = 'component';
     public const ARG_ROWS_LIMIT = 'rows_limit';
@@ -58,7 +61,8 @@ class ModelSearchTool extends AbstractAiTool
     {
         list($query, $component, $limit, $offset) = $arguments;
         
-        if (! $query) {
+        $query = $this->stringifySearchQuery($query);
+        if ($query === '') {
             throw new AiToolRuntimeError($this, $prompt, 'Missing required argument: search_query');
         }
         
@@ -113,9 +117,8 @@ class ModelSearchTool extends AbstractAiTool
         $self = new self($workbench);
 
         return [
-            (new ServiceParameter($self))
-                ->setName(self::ARG_SEARCH_QUERY)
-                ->setDescription('Search term used to find model usage in the UXON payload of model entities')
+            self::createSearchQueryParameter($self, self::ARG_SEARCH_QUERY)
+                ->setDescription('Text or number to find in the UXON payload of model entities')
                 ->setRequired(true)
                 ->setExamples([
                     '"exface.Core.USER"',
