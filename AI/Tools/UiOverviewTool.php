@@ -37,8 +37,15 @@ use exface\Core\Widgets\WidgetConfigurator;
  * links that can be passed to the `UiWidgetInfoTool` to get more details about a page of interest.
  * - **Screens of the app of interest** - a detailed chapter for every page of the given app and for every
  * dialog that a user can open from those pages by pressing a button. Each screen chapter lists the meta
- * objects shown on the screen and all buttons available to the user. Dialogs are documented recursively
- * up to the configured `depth`.
+ * objects shown on the screen and all buttons available to the user.
+ * 
+ * The `depth` argument controls whether dialogs are included. Allowed values are `0` and `1`:
+ * 
+ * - `0` - only pages are described. Buttons opening dialogs are marked as such, but the dialogs are not described.
+ * - `1` (default) - pages and dialogs opened directly from page buttons are described. Dialogs opened from
+ * within those dialogs are only marked, not described.
+ * 
+ * Higher values are reduced to `1`.
  * 
  * ```json
  * {"alias": "axenox.GenAI.UiOverviewTool"}
@@ -51,6 +58,7 @@ class UiOverviewTool extends AbstractAiTool
 {
     private const CACHE_POOL = 'axenox.genai.ui-overview';
     private const CACHE_FORMAT_VERSION = 1;
+    private const MAX_DEPTH = 1;
 
     public const ARG_APP = 'app';
     public const ARG_DEPTH = 'depth';
@@ -73,7 +81,8 @@ class UiOverviewTool extends AbstractAiTool
         if ($appAlias === '') {
             throw new AiToolRuntimeError($this, $prompt, 'Missing required argument: app');
         }
-        $depth = (int) $arguments[1];
+        // Deeper recursion causes issues in larger apps
+        $depth = max(0, min((int) $arguments[1], self::MAX_DEPTH));
         $fullMenu = (bool) BooleanDataType::cast($arguments[2]);
 
         $appOfInterest = $this->getWorkbench()->getApp($appAlias);
@@ -681,7 +690,7 @@ class UiOverviewTool extends AbstractAiTool
                 ]),
             (new ServiceParameter($self))
                 ->setName(self::ARG_DEPTH)
-                ->setDescription('How deep to follow dialogs opened by buttons inside the pages of the app of interest. Higher values can produce very extensive output and incur significant processing and AI costs.')
+                ->setDescription('Whether to describe dialogs opened by buttons inside the pages of the app of interest. Allowed values: 0 = pages only, 1 = pages and dialogs opened directly from them. Higher values are reduced to 1.')
                 ->setDefaultValue(1)
                 ->setRequired(false),
             (new ServiceParameter($self))
