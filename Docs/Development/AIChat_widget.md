@@ -14,6 +14,8 @@ Since most facades use the Markian Viewer to render markdown, the `AIChat` widge
 
 ## Facade integration
 
+An attribute bound with `attribute_alias` supplies context for prompts; the chat does not edit it. A non-editable context attribute does not disable sending. Set `disabled: true` or `readonly: true` on `AIChat` to gray it out and prevent sending. Explicitly disabling a container also disables its child widgets, including AIChat.
+
 The widget is supposed to work with any facade based on the AbstractAjaxFacade using the `InputCustom` widget as base. Facades may include some special styling for `AIChat` (it is an optional widget, that may explicitly support), but the widget itself must not have facade specific features.
 
 ## Conversation toolbar

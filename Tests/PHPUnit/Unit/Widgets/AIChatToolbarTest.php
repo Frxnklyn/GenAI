@@ -5,6 +5,8 @@ namespace axenox\GenAI\Tests\PHPUnit\Unit\Widgets;
 use axenox\GenAI\GenAIApp;
 use axenox\GenAI\Widgets\AIChat;
 use exface\Core\CommonLogic\ContextManager;
+use exface\Core\CommonLogic\Model\Attribute;
+use exface\Core\CommonLogic\Model\MetaObject;
 use exface\Core\CommonLogic\Model\Model;
 use exface\Core\CommonLogic\Selectors\AppSelector;
 use exface\Core\CommonLogic\UxonObject;
@@ -20,6 +22,43 @@ use ReflectionProperty;
  */
 final class AIChatToolbarTest extends TestCase
 {
+    /**
+     * Verifies that a read-only context attribute does not block prompts.
+     */
+    public function testNonEditableContextDoesNotDisableChat() : void
+    {
+        $workbench = $this->createWorkbench();
+        $object = new MetaObject(new Model($workbench));
+        $attribute = new Attribute($object, 'Context identifier', 'CONTEXT_ID');
+        $attribute->setEditable(false);
+        $object->addAttribute($attribute);
+
+        $chat = new AIChat(UiPageFactory::createEmpty($workbench));
+        $chat->setMetaObject($object);
+        $chat->importUxonObject(new UxonObject(['attribute_alias' => 'CONTEXT_ID']));
+        self::assertFalse($chat->getAttribute()->isEditable());
+        self::assertFalse($chat->isDisabled());
+
+        $chat->importUxonObject(new UxonObject(['disabled' => true]));
+        self::assertTrue($chat->isDisabled());
+
+        $chat->importUxonObject(new UxonObject(['disabled' => false, 'readonly' => true]));
+        self::assertTrue($chat->isDisabled());
+    }
+
+    /**
+     * Verifies that enable and disable scripts target the chat after UXON assigns its ID.
+     */
+    public function testSubmitStateScriptsUseConfiguredWidgetId() : void
+    {
+        $chat = new AIChat(UiPageFactory::createEmpty($this->createWorkbench()));
+        $chat->importUxonObject(new UxonObject(['id' => 'log_chat', 'disabled' => true]));
+
+        self::assertTrue($chat->isDisabled());
+        self::assertStringContainsString('document.getElementById("log_chat_deepchat")', $chat->getScriptToDisable());
+        self::assertStringContainsString('document.getElementById("log_chat_deepchat")', $chat->getScriptToEnable());
+    }
+
     public function testIntroRendersMultilineMarkdownAsOneNote() : void
     {
         $chat = new AIChat(UiPageFactory::createEmpty($this->createWorkbench()));

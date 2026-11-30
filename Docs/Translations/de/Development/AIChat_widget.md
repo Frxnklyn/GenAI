@@ -8,6 +8,8 @@ Mit `intro_message` zeigen Sie zu Beginn jeder neuen Unterhaltung einen Markdown
 
 ## Integration in Fassaden
 
+Ein mit `attribute_alias` gebundenes Attribut liefert Kontext für Prompts; der Chat bearbeitet es nicht. Auch bei einem nicht editierbaren Kontextattribut können Nachrichten gesendet werden. Setzen Sie `disabled: true` oder `readonly: true` am `AIChat`-Widget, um den Chat auszugrauen und das Senden zu verhindern. Wenn Sie einen Container ausdrücklich deaktivieren, werden auch seine untergeordneten Widgets deaktiviert, einschließlich AIChat.
+
 Das Widget basiert auf `InputCustom` und enthält keine fassadenspezifischen Bedienelemente. Die Fassade rendert die Symbolleiste mit ihren Standard-Buttons.
 
 ## Symbolleiste

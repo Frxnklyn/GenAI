@@ -7,6 +7,7 @@ use axenox\GenAI\Facades\AiChatFacade;
 use exface\Core\DataTypes\WidgetVisibilityDataType;
 use exface\Core\Factories\FacadeFactory;
 use exface\Core\Factories\WidgetFactory;
+use exface\Core\Interfaces\WidgetInterface;
 use exface\Core\Interfaces\Widgets\iContainOtherWidgets;
 use exface\Core\Widgets\InputCustom;
 use exface\Core\Widgets\Button;
@@ -37,38 +38,30 @@ use exface\Core\Interfaces\Actions\ActionInterface;
  */
 class AIChat extends InputCustom implements iFillEntireContainer
 {
+    private const RATE_ACTION = 'axenox.GenAI.AiConversationRateDialog';
+    
     private $aiChatFacade = null;
-
     private $agentAlias = null;
-
-    private array $promptSuggestionsWidget = [];
-
     private ?AiAgentInterface $agent = null;
 
-    private const RATE_ACTION = 'axenox.GenAI.AiConversationRateDialog';
-
     private bool $allowToStartNewConversation = true;
-
     private bool $allowToRateConversation = true;
-
     private bool $allowToContinueConversation = true;
-
+    
     private bool $chatButtonsInitialized = false;
-
     private ?Button $buttonToStartNewConversation = null;
-
     private ?Button $buttonToContinueConversation = null;
-
     private ?Button $buttonToRateConversation = null;
 
     private string $introMessage = '';
+    private array $promptSuggestionsWidget = [];
 
     private ?UxonObject $messageStyles = null;
 
     private bool $uploadEnabled = false;
-
     private array $allowedFileExtensions = [];
 
+    private ?bool $disabled = false;
 
     /**
      * {@inheritDoc}
@@ -95,8 +88,28 @@ JS);
         $this->setScriptToGetValue("$('#{$this->getIdOfDeepChat()}').data('exf-value')");
 
         // Disable/enable
-        $this->setScriptToDisable($this->buildJsSetSubmitDisabled(true));
-        $this->setScriptToEnable($this->buildJsSetSubmitDisabled(false));
+        // The bound attribute supplies prompt context; the chat does not edit it.
+        $this->setDisabled(false);
+    }
+
+    /**
+     * {@inheritDoc}
+     * @see InputCustom::getScriptToDisable()
+     * @return string
+     */
+    public function getScriptToDisable() : ?string
+    {
+        return parent::getScriptToDisable() ?? $this->buildJsSetSubmitDisabled(true);
+    }
+
+    /**
+     * {@inheritDoc}
+     * @see InputCustom::getScriptToEnable()
+     * @return string
+     */
+    public function getScriptToEnable() : ?string
+    {
+        return parent::getScriptToEnable() ?? $this->buildJsSetSubmitDisabled(false);
     }
 
     /**
@@ -113,6 +126,7 @@ JS);
 (function (chat) {
     if (!chat) return;
     chat.exfSubmitDisabled = {$disabledJs};
+    chat.classList.toggle('exf-aichat-disabled', chat.exfSubmitDisabled);
     if (chat.applySubmitState) {
         chat.applySubmitState();
     } else {
@@ -135,6 +149,11 @@ JS;
         return <<<CSS
 .deep-chat-wrapper {
     position: relative;
+}
+
+.deep-chat-wrapper > deep-chat.exf-aichat-disabled {
+    filter: grayscale(1);
+    opacity: 0.6;
 }
 
 .deep-chat-wrapper > deep-chat {
@@ -1130,5 +1149,32 @@ JS;
     public function getScriptToInit() : ?string
     {
         return $this->buildJsDeepChatInit() . parent::getScriptToInit();
+    }
+
+    /**
+     * {@inheritDoc}
+     * @see Input::isDisabled()
+     */
+    public function isDisabled(): ?bool
+    {
+        if ($this->isReadonly()) {
+            return true;
+        }
+        return $this->disabled;
+    }
+
+    /**
+     * Set to TRUE to disable the chat
+     * 
+     * In contrast to input widgets `AiChat` will not get disabled automatically if it is bound to a non-editable
+     * attribute. The chat does not modify the attribute - in just uses it. If disabling is really needed, the
+     * `AiChat` must be disabled explicitly.
+     * 
+     * @see Input::setDisabled()
+     */
+    public function setDisabled(?bool $trueOrFalseOrNull, string $reason = null) : WidgetInterface
+    {
+        $this->disabled = $trueOrFalseOrNull;
+        return parent::setDisabled($trueOrFalseOrNull, $reason);
     }
 }
