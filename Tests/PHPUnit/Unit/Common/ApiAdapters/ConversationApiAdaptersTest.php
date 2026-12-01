@@ -212,7 +212,8 @@ class ConversationApiAdaptersTest extends TestCase
         self::assertSame($request['calls'][0]['id'], $request['results'][0]['id']);
         self::assertSame('12:00', $request['results'][0]['content']);
         self::assertCount(1, $query->getWarnings());
-        self::assertStringContainsString('without results', (string) $query->getWarnings()[0]);
+        self::assertStringContainsString(': result not recorded.', $query->getWarnings()[0]->getMessage());
+        self::assertStringContainsString('Call #1:', $query->getWarnings()[0]->getMessage());
     }
 
     /**
@@ -256,14 +257,17 @@ class ConversationApiAdaptersTest extends TestCase
         $workbench = new Workbench();
         $complete = (new ToolCallMessage('', [new AiToolCall('Done', 'call_1', new \stdClass())]))
             ->withToolResults(['call_1' => new AiToolResultString($workbench, 'ok')]);
+        $argument = str_repeat('long ', 35) . "end\n```\n<example>";
         $incomplete = (new ToolCallMessage('I will check', [
             new AiToolCall('Done', 'call_2', new \stdClass()),
-            new AiToolCall('Open', 'call_3', new \stdClass())
+            new AiToolCall('Open', 'call_3', (object) ['path' => $argument, 'mode' => null]),
+            new AiToolCall('Search', 'call_4', new \stdClass(), "{\n  \"path\":\n  ```\n}")
         ]))->withToolResults(['call_2' => new AiToolResultString($workbench, 'ok')]);
+        $incomplete = $this->store($workbench, $incomplete, 2);
         $query = new AiQuery($workbench, null, [
             $this->store($workbench, new InputMessage('Go'), 0),
             $this->store($workbench, $complete, 1),
-            $this->store($workbench, $incomplete, 2),
+            $incomplete,
             $this->store($workbench, new InputMessage('Again'), 3)
         ]);
         $request = $this->readProtocol($api, json_decode($this->createRequestAdapter($api, $workbench)->buildBody($query), false));
@@ -271,6 +275,23 @@ class ConversationApiAdaptersTest extends TestCase
         self::assertSame(['call_1'], array_column($request['calls'], 'id'));
         self::assertSame(['call_1'], array_column($request['results'], 'id'));
         self::assertCount(1, $query->getWarnings());
+        $warning = $query->getWarnings()[0];
+        self::assertInstanceOf(\axenox\GenAI\Exceptions\AiIncompleteToolBatchWarning::class, $warning);
+        self::assertStringStartsWith('`Open`, `Search`: results not recorded.', $warning->getMessage());
+        self::assertStringContainsString('The entire batch (3 calls) was omitted', $warning->getMessage());
+        self::assertStringContainsString("Call #2:\n\n    Open({\n        \"path\": \"" . str_repeat('long ', 35) . 'end\n```\n<example>",' . "\n        \"mode\": null\n    })", $warning->getMessage());
+        self::assertStringContainsString("Call #3:\n\n    Search({\n      \"path\":\n      ```\n    })", $warning->getMessage());
+        self::assertStringNotContainsString('Call #1:', $warning->getMessage());
+        $html = \exface\Core\DataTypes\MarkdownDataType::convertMarkdownToHtml($warning->getMessage());
+        self::assertStringContainsString('end\n```\n&lt;example&gt;', $html);
+        self::assertStringContainsString("  ```\n})\n</code></pre>", $html);
+        self::assertSame([
+            'source_message_uid' => $incomplete->getUid(),
+            'calls' => [
+                ['index' => 2, 'call_id' => 'call_3'],
+                ['index' => 3, 'call_id' => 'call_4']
+            ]
+        ], $warning->getBatchData());
     }
 
     /**

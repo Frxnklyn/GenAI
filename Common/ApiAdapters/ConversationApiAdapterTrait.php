@@ -2,6 +2,7 @@
 namespace axenox\GenAI\Common\ApiAdapters;
 
 use axenox\GenAI\DataTypes\AiMessageTypeDataType;
+use axenox\GenAI\Exceptions\AiIncompleteToolBatchWarning;
 use axenox\GenAI\Factories\AiFactory;
 use axenox\GenAI\Interfaces\AiMessageInterface;
 use axenox\GenAI\Interfaces\AiQueryInterface;
@@ -53,7 +54,7 @@ trait ConversationApiAdapterTrait
                     break;
                 case $message->isOutput():
                     if ($message instanceof AiToolCallMessageInterface && ! $message->isComplete()) {
-                        $query->addWarning('Omitted ' . count($message->getCalls()) . ' tool call(s) without results from the model context' . ($message->getUid() !== '' ? ' (message ' . $message->getUid() . ')' : '') . '.');
+                        $query->addWarning(new AiIncompleteToolBatchWarning($message));
                         // Keep what the LLM said, but not the incomplete calls
                         if ($message->getText() !== '') {
                             $dialog[] = AiFactory::createMessage(AiMessageTypeDataType::ASSISTANT, $message->getText());

@@ -67,15 +67,7 @@ class ToolCallMessage extends OutputMessage implements AiToolCallMessageInterfac
      */
     public function isComplete() : bool
     {
-        if ($this->calls === []) {
-            return false;
-        }
-        foreach ($this->calls as $call) {
-            if (! isset($this->results[$call->getCallId()])) {
-                return false;
-            }
-        }
-        return true;
+        return $this->calls !== [] && ToolCallDiagnostics::getCallsWithoutResults($this) === [];
     }
 
     /**
@@ -124,14 +116,23 @@ class ToolCallMessage extends OutputMessage implements AiToolCallMessageInterfac
      */
     public function toMarkdown() : string
     {
-        $text = $this->isComplete() ? '' : "Results of some calls were not recorded.\n\n";
+        $missing = ToolCallDiagnostics::getCallsWithoutResults($this);
+        $text = $this->calls === [] ? "No tool calls were recorded.\n\n" : '';
+        if ($missing !== []) {
+            $labels = [];
+            foreach ($missing as $position => $call) {
+                $labels[] = '#' . $position . ' ' . MarkdownDataType::escapeCodeInline($call->getToolName() . '()');
+            }
+            $text .= 'Result missing for ' . implode(', ', $labels) . ".\n\n";
+            $text .= "Open **Individual tool calls** to check the recorded execution state. A missing result does not mean the tool failed.\n\n";
+        }
         if ($this->getText() !== '') {
             $text .= $this->getText() . "\n\n";
         }
         $text .= '> **' . count($this->calls) . "** tool calls:\n";
         foreach ($this->calls as $index => $call) {
-            $summary = StringDataType::truncate((string) $call, 120, false, true, true, true);
-            $text .= '> ' . ($index + 1) . '. ' . MarkdownDataType::escapeCodeInline($summary) . "\n";
+            $text .= '> ' . ($index + 1) . '. ' . MarkdownDataType::escapeCodeInline(ToolCallDiagnostics::summarizeCall($call))
+                . (isset($missing[$index + 1]) ? ' — **Result not recorded**' : '') . "\n";
         }
         $text .= "\n";
         foreach ($this->calls as $index => $call) {
@@ -141,6 +142,8 @@ class ToolCallMessage extends OutputMessage implements AiToolCallMessageInterfac
                 $result = $this->results[$call->getCallId()];
                 $text .= MarkdownDataType::makeHorizontalLine();
                 $text .= MarkdownDataType::convertFrontMatterToMarkdown($result->getValueAsMarkdown(true)) . "\n\n";
+            } else {
+                $text .= "**Result not recorded.**\n\n";
             }
         }
         if (mb_strlen($text) <= self::MAX_MARKDOWN_LENGTH) {
