@@ -3,7 +3,7 @@
 @import '../../../markian/dist/extensions/viewer-mermaid.css';
 
 .outer-message-container > .inner-message-container {
-    width: calc(100% - 8px);
+    width: calc(100% - 16px);
 }
 
 exf-ai-markdown {
