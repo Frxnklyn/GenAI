@@ -14,6 +14,8 @@ use axenox\GenAI\Interfaces\AiMessageInterface;
 use exface\Core\CommonLogic\Filesystem\InMemoryFile;
 use Psr\Http\Message\UploadedFileInterface;
 use exface\Core\Exceptions\Facades\HttpFacadeRoutingError;
+use exface\Core\Exceptions\InternalError;
+use exface\Core\Exceptions\RuntimeException;
 use exface\Core\Exceptions\UnexpectedValueException;
 use exface\Core\Facades\AbstractHttpFacade\Middleware\AuthenticationMiddleware;
 use exface\Core\Facades\AbstractHttpFacade\Middleware\DataUrlParamReader;
@@ -28,6 +30,7 @@ use exface\Core\Facades\AbstractHttpFacade\HttpRequestHandler;
 use GuzzleHttp\Psr7\Response;
 use exface\Core\DataTypes\StringDataType;
 use exface\Core\DataTypes\UUIDDataType;
+use exface\Core\Interfaces\Exceptions\ExceptionInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -111,7 +114,7 @@ class AiChatFacade extends AbstractHttpFacade
                             'conversation'=> $response->getConversationId(),
                             'additionalMessages' => $response->getStatusMessages()
                         ]
-                        , JSON_UNESCAPED_UNICODE
+                        , JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
                     );
                     break;
                 default:
@@ -120,6 +123,9 @@ class AiChatFacade extends AbstractHttpFacade
             return new Response(($responseCode ?? 404), $headers, Utils::streamFor($body ?? ''));
         }
         catch(\Throwable $e){
+            if (! $e instanceof ExceptionInterface) {
+                $e = new InternalError($e->getMessage(), null, $e);
+            }
             $this->getWorkbench()->getLogger()->logException($e);
             return $this->createResponseFromError($e, $request);
         } 
@@ -139,14 +145,17 @@ class AiChatFacade extends AbstractHttpFacade
         $headers['Content-Type'] = 'application/json';
         $headers['Cache-Control'] = 'private, no-store';
         if ($request->getMethod() !== 'GET') {
-            return new Response(405, $headers + ['Allow' => 'GET'], '{"error":"Use GET to read chat history."}');
+            $message = 'Use GET to read chat history.';
+            return $this->logHistoryError(new RuntimeException($message), $message, 405, $headers + ['Allow' => 'GET']);
         }
         $uid = $request->getQueryParams()['conversation'] ?? null;
         if (! is_string($uid) || ! UUIDDataType::isHexUID($uid)) {
-            return new Response(400, $headers, '{"error":"A valid conversation UID is required."}');
+            $message = 'A valid conversation UID is required.';
+            return $this->logHistoryError(new RuntimeException($message), $message, 400, $headers);
         }
         if ($this->getWorkbench()->getSecurity()->getAuthenticatedToken()->isAnonymous()) {
-            return new Response(401, $headers, '{"error":"Sign in to read chat history."}');
+            $message = 'Sign in to read chat history.';
+            return $this->logHistoryError(new RuntimeException($message), $message, 401, $headers);
         }
         try {
             $agent = $this->findAgent($agentSelector);
@@ -155,12 +164,41 @@ class AiChatFacade extends AbstractHttpFacade
                 throw new AiConversationNotFoundError('Conversation is not an agent chat.');
             }
         } catch (AiAgentNotFoundError | AiConversationNotFoundError | AiConversationAgentVersionMismatchError $e) {
-            return new Response(404, $headers, '{"error":"Conversation not found for the selected agent version."}');
+            return $this->logHistoryError($e, 'Conversation not found for the selected agent version.', 404, $headers);
         }
 
         $history = $this->buildDeepChatHistory($conversation->getMessagesChatHistory());
         $headers['X-AiChat-Agent'] = $agent->getSelector()->toString();
         return new Response(200, $headers, json_encode($history, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Logs a rejected history request without exposing the reason a conversation was inaccessible.
+     *
+     * @param array<string, string> $headers
+     */
+    private function logHistoryError(ExceptionInterface $error, string $message, int $status, array $headers) : ResponseInterface
+    {
+        $this->getWorkbench()->getLogger()->logException($error);
+        return $this->withChatError(new Response($status, $headers), $message, $error);
+    }
+
+    /**
+     * Formats an error already logged by this facade or by AbstractHttpFacade.
+     */
+    private function withChatError(ResponseInterface $response, string $message, \Throwable $error, ?string $conversationId = null) : ResponseInterface
+    {
+        $data = ['error' => $message];
+        if ($error instanceof ExceptionInterface) {
+            $data['logId'] = $error->getId();
+            $data['error'] .= ' (Log ID: ' . $data['logId'] . ')';
+        }
+        if ($conversationId !== null) {
+            $data['conversation'] = $conversationId;
+        }
+        return $response
+            ->withHeader('Content-Type', 'application/json')
+            ->withBody(Utils::streamFor(json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)));
     }
 
     /**
@@ -208,64 +246,23 @@ class AiChatFacade extends AbstractHttpFacade
     protected function createResponseFromError(\Throwable $exception, ServerRequestInterface $request = null) : ResponseInterface
     {
         $response = parent::createResponseFromError($exception, $request);
-        if ($request !== null && $this->parseChatRoute($request)[1] === 'history') {
-            return $response
-                ->withHeader('Cache-Control', 'private, no-store')
-                ->withHeader('Content-Type', 'application/json')
-                ->withBody(Utils::streamFor('{"error":"Could not read conversation data."}'));
+        $route = $request === null ? null : $this->parseChatRoute($request)[1];
+        if ($route === 'history') {
+            return $this->withChatError(
+                $response->withHeader('Cache-Control', 'private, no-store'),
+                'Could not read conversation data.',
+                $exception
+            );
         }
-        if ($response->getStatusCode() !== 401 && $request !== null && stripos($request->getUri()->getPath(), '/deepchat') !== false) {
-            switch (true) {
-                // Get the prompt from the exception
-                case $exception instanceof AiPromptError:
-                    $prompt = $exception->getPrompt();
-                    break;
-                // Get the prompt from the request (if already processed by the TaskReader middleware
-                case $request !== null && null !== $prompt = $request->getAttribute(self::REQUEST_ATTR_TASK, null):
-                    break;
-                default:
-                    $prompt = null;
+        if ($route === 'deepchat') {
+            if ($response->getStatusCode() === 401) {
+                return $this->withChatError($response, 'Sign in to use the chat.', $exception);
             }
-            // TODO What if we did not save the conversation? Make GenericAssistant::createConversation() public?
-            // Create a class AiConversation, that will take care of saving conversations. Extract saveXXX() methods
-            // from GenericAssistant and move them to this new class. We could create/laod conversation independently
-            // from the assistant classes.
-            
-            
-            // @see https://deepchat.dev/docs/connect#Response
-            $conversationID = null;
-            
-
-            switch (true) {
-                // Get the prompt from the exception
-                case $exception instanceof AiPromptError:
-                    $prompt = $exception->getPrompt();
-                    $conversationID = $prompt->getConversationUid();
-                    break;
-                // Get the prompt from the request (if already processed by the TaskReader middleware
-                case $request !== null && null !== $prompt = $request->getAttribute(self::REQUEST_ATTR_TASK, null):
-                    break;
-                default:
-                    $prompt = null;
-            }
-            
-            if($conversationID === null) {
-                
-            }
-            // TODO What if we did not save the conversation? Make GenericAssistant::createConversation() public?
-            // Create a class AiConversation, that will take care of saving conversations. Extract saveXXX() methods
-            // from GenericAssistant and move them to this new class. We could create/laod conversation independently
-            // from the assistant classes.
-            
-           
-            $json = [
-                'error' => $exception->getMessage(),
-                'conversation' => $conversationID
-            ];
-            $body = json_encode($json, JSON_UNESCAPED_UNICODE);
-            return $response->withBody(Utils::streamFor($body))->withHeader('content-type','application/json');
+            $prompt = $exception instanceof AiPromptError ? $exception->getPrompt() : null;
+            $message = (string) $response->getBody();
+            return $this->withChatError($response, $message !== '' ? $message : 'Could not process the chat request.', $exception, $prompt?->getConversationUid());
         }
-        return parent::createResponseFromError($exception, $request);
+        return $response;
     }
 
 

@@ -28,7 +28,7 @@ In PHP liefern `getButtonToStartNewConversation()`, `getButtonToContinueConversa
 
 Die Unterhaltungsauswahl benötigt eine Core-Version, die feste `ReadData`-Filter unterstützt.
 
-Wählen Sie auf der globalen Chat-Seite eine Agentenversion aus und klicken Sie auf eine Ihrer gespeicherten Unterhaltungen. Der Verlauf wird sofort geladen. Ihre nächste Nachricht setzt dieselbe Unterhaltung fort.
+Wählen Sie auf der globalen Chat-Seite eine Agentenversion aus und klicken Sie auf eine Ihrer gespeicherten Unterhaltungen. Solange der Chat auf eine Antwort wartet oder sie noch empfängt, bleibt die laufende Unterhaltung geöffnet. Wählen Sie die gespeicherte Unterhaltung nach Ende der Antwort erneut aus, um sie zu laden. Die bereits angezeigte Unterhaltung wird nicht erneut geladen. Nach dem Laden setzt Ihre nächste Nachricht die gespeicherte Unterhaltung fort.
 
 Rufen Sie in JavaScript `chat.setConversationId(uid)` am `deep-chat`-Element des Widgets auf oder weisen Sie `chat.conversationId = uid` zu, um denselben Ladevorgang zu starten. Beim Lesen liefert `chat.conversationId` die aktive Unterhaltungs-ID. Eine gespeicherte Unterhaltung wird erst aktiv, wenn ihr Verlauf geladen ist. Mit `chat.startNewConversation()` leeren Sie den Chat.
 

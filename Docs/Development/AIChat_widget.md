@@ -34,7 +34,7 @@ In PHP, `getButtonToStartNewConversation()`, `getButtonToContinueConversation()`
 
 Deploy this picker with a Core build that supports fixed `ReadData` filters.
 
-On the global Chat page, select an agent version and click one of your saved conversations. Its transcript loads immediately. Your next message continues the same conversation.
+On the global Chat page, select an agent version and click one of your saved conversations. If the chat is waiting for a reply or receiving one, the selection leaves the live chat in place. Select the conversation again once the reply ends to load it. Selecting the conversation already displayed does not reload it. After loading a saved conversation, your next message continues it.
 
 From JavaScript, call `chat.setConversationId(uid)` on the widget's `deep-chat` element or assign `chat.conversationId = uid` to start the same load. Reading `chat.conversationId` returns the active conversation ID. A saved conversation becomes active only after its history loads. Use `chat.startNewConversation()` to clear the chat.
 

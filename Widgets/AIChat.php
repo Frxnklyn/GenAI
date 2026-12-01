@@ -541,6 +541,10 @@ JS;
             $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator()->translate('WIDGET.AICHAT.RESUME_ERROR'),
             JSON_HEX_TAG | JSON_THROW_ON_ERROR
         );
+        $logIdLabel = json_encode(
+            'Log-ID',
+            JSON_HEX_TAG | JSON_THROW_ON_ERROR
+        );
         $requestDataJs = '';
         if ($this->isBoundToAttribute()) {
             $objectId = json_encode($this->getMetaObject()->getId());
@@ -577,6 +581,8 @@ JS;
                 let historyRequest = null;
                 let requestedUid = null;
                 let historyLoadFailed = false;
+                // Deep Chat marks the submit button busy while waiting, then shows a stop icon while streaming.
+                const hasActiveReply = () => Boolean(chat.shadowRoot?.querySelector('.input-button[aria-busy="true"], .input-button #stop-icon'));
                 const isSubmitLocked = () => Boolean(chat.exfSubmitDisabled || historyRequest || historyLoadFailed);
                 const applySubmitState = () => {
                     const indicator = chat.nextElementSibling;
@@ -649,7 +655,7 @@ JS;
                 };
                 chat.setConversationId = async (uid) => {
                     if (chat !== activeChat) return activeChat.setConversationId(uid);
-                    if (typeof uid !== 'string' || !uid || uid === requestedUid || !chat.isConnected) return null;
+                    if (typeof uid !== 'string' || !uid || uid === requestedUid || !chat.isConnected || hasActiveReply()) return null;
                     historyRequest?.abort();
                     if (uid === conversationId) {
                         historyRequest = null;
@@ -663,21 +669,28 @@ JS;
                     requestedUid = uid;
                     historyLoadFailed = false;
                     applySubmitState();
+                    let sLogId = '';
                     try {
                         const url = chatUrl + '/' + encodeURIComponent(agent) + '/history?conversation=' + encodeURIComponent(uid);
                         const response = await fetch(url, {signal: request.signal});
-                        if (!response.ok) throw new Error('Chat history request failed (' + response.status + ').');
+                        if (!response.ok) {
+                            if (response.headers.get('Content-Type')?.includes('application/json')) {
+                                const oError = await response.json();
+                                if (typeof oError?.logId === 'string') sLogId = oError.logId;
+                            }
+                            throw new Error('Chat history request failed (' + response.status + ').');
+                        }
                         const messages = await response.json();
                         if (!Array.isArray(messages)) throw new Error('Invalid chat history response.');
                         const resolvedAgent = response.headers.get('X-AiChat-Agent') || agent;
-                        if (request.signal.aborted || historyRequest !== request || !chat.isConnected) return null;
+                        if (request.signal.aborted || historyRequest !== request || !chat.isConnected || hasActiveReply()) return null;
                         replaceChat(agent, uid, messages, resolvedAgent);
                         return true;
                     } catch (error) {
                         if (request.signal.aborted || historyRequest !== request || !chat.isConnected) return null;
                         console.error('Could not load chat history', error);
                         historyLoadFailed = true;
-                        chat.addMessage({error: {$loadError}});
+                        chat.addMessage({error: {$loadError} + (sLogId ? ' (' + {$logIdLabel} + ': ' + sLogId + ')' : '')});
                         return false;
                     } finally {
                         if (historyRequest === request) {
