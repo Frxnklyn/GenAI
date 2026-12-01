@@ -11,7 +11,7 @@
     "created_by_user_selector": "0x31000000000000000000000000000000",
     "created_on": "2026-11-27 17:50:27",
     "modified_by_user_selector": "0x31000000000000000000000000000000",
-    "modified_on": "2026-11-27 18:35:42",
+    "modified_on": "2026-12-01 16:49:18",
     "icon": "<svg width=\"180\" height=\"180\" viewBox=\"0 0 180 180\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"> <g clip-path=\"url(#clip0_19_13)\"> <path d=\"M18 84.8528L85.8822 16.9706C95.2548 7.59798 110.451 7.59798 119.823 16.9706V16.9706C129.196 26.3431 129.196 41.5391 119.823 50.9117L68.5581 102.177\" stroke=\"black\" stroke-width=\"12\" stroke-linecap=\"round\"/> <path d=\"M69.2652 101.47L119.823 50.9117C129.196 41.5391 144.392 41.5391 153.765 50.9117L154.118 51.2652C163.491 60.6378 163.491 75.8338 154.118 85.2063L92.7248 146.6C89.6006 149.724 89.6006 154.789 92.7248 157.913L105.331 170.52\" stroke=\"black\" stroke-width=\"12\" stroke-linecap=\"round\"/> <path d=\"M102.853 33.9411L52.6482 84.1457C43.2756 93.5183 43.2756 108.714 52.6482 118.087V118.087C62.0208 127.459 77.2167 127.459 86.5893 118.087L136.794 67.8822\" stroke=\"black\" stroke-width=\"12\" stroke-linecap=\"round\"/> </g> <defs> <clipPath id=\"clip0_19_13\"> <rect width=\"180\" height=\"180\" fill=\"white\"/> </clipPath> </defs> </svg>",
     "icon_set": "svg",
     "contents": {
@@ -91,6 +91,10 @@
                                 }
                             },
                             {
+                                "attribute_alias": "AI_AGENT_VERSION_SKILL__AI_SKILL__ALIAS:LIST_DISTINCT",
+                                "caption": "Skills"
+                            },
+                            {
                                 "attribute_alias": "DATA_CONNECTION__LABEL",
                                 "caption": "Connection(s)"
                             },
@@ -110,47 +114,51 @@
                         ],
                         "buttons": [
                             {
-                                "caption": "Create server",
-                                "action": {
-                                    "alias": "exface.Core.ShowObjectCreateDialog",
-                                    "object_alias": "axenox.GenAI.AI_AGENT",
-                                    "input_mapper": {
-                                        "from_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
-                                        "to_object_alias": "axenox.GenAI.AI_AGENT",
-                                        "column_to_column_mappings": [
-                                            {
-                                                "from": "AI_AGENT",
-                                                "to": "UID"
-                                            }
-                                        ]
+                                "caption": "create",
+                                "widget_type": "MenuButton",
+                                "icon": "plus",
+                                "buttons": [
+                                    {
+                                        "caption": "Create server",
+                                        "action": {
+                                            "alias": "exface.Core.ShowObjectCreateDialog",
+                                            "object_alias": "axenox.GenAI.MCP_SERVER"
+                                        }
+                                    },
+                                    {
+                                        "action_alias": "exface.Core.ShowObjectCopyDialog",
+                                        "caption": "Copy version"
                                     }
-                                }
+                                ]
                             },
                             {
-                                "caption": "Edit server",
-                                "action": {
-                                    "alias": "exface.Core.ShowObjectEditDialog",
-                                    "object_alias": "axenox.GenAI.AI_AGENT",
-                                    "input_mapper": {
-                                        "from_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
-                                        "to_object_alias": "axenox.GenAI.AI_AGENT",
-                                        "column_to_column_mappings": [
-                                            {
-                                                "from": "AI_AGENT",
-                                                "to": "UID"
+                                "caption": "Edit",
+                                "icon": "pencil-square-o",
+                                "widget_type": "MenuButton",
+                                "buttons": [
+                                    {
+                                        "caption": "Edit server",
+                                        "action": {
+                                            "alias": "exface.Core.ShowObjectEditDialog",
+                                            "object_alias": "axenox.GenAI.MCP_SERVER",
+                                            "input_mapper": {
+                                                "from_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
+                                                "to_object_alias": "axenox.GenAI.MCP_SERVER",
+                                                "column_to_column_mappings": [
+                                                    {
+                                                        "from": "AI_AGENT",
+                                                        "to": "UID"
+                                                    }
+                                                ]
                                             }
-                                        ]
+                                        }
+                                    },
+                                    {
+                                        "action_alias": "exface.Core.ShowObjectEditDialog",
+                                        "caption": "Edit version",
+                                        "bind_to_double_click": true
                                     }
-                                }
-                            },
-                            {
-                                "action_alias": "exface.Core.ShowObjectEditDialog",
-                                "caption": "Edit version",
-                                "bind_to_double_click": true
-                            },
-                            {
-                                "action_alias": "exface.Core.ShowObjectCopyDialog",
-                                "caption": "Copy version"
+                                ]
                             },
                             {
                                 "action_alias": "axenox.GenAI.AiAgentVersionChangeConnectionDialog"
@@ -159,26 +167,47 @@
                                 "action_alias": "axenox.GenAI.ToggleAiAgentVersion"
                             },
                             {
-                                "caption": "Delete server",
+                                "widget_type": "MenuButton",
+                                "icon": "trash-o",
+                                "caption": "Delete",
+                                "buttons": [
+                                    {
+                                        "caption": "Delete server",
+                                        "action": {
+                                            "alias": "exface.core.DeleteObject",
+                                            "object_alias": "axenox.GenAI.AI_AGENT",
+                                            "input_mapper": {
+                                                "from_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
+                                                "to_object_alias": "axenox.GenAI.AI_AGENT",
+                                                "column_to_column_mappings": [
+                                                    {
+                                                        "from": "AI_AGENT",
+                                                        "to": "UID"
+                                                    }
+                                                ]
+                                            }
+                                        }
+                                    },
+                                    {
+                                        "action_alias": "exface.Core.DeleteObject",
+                                        "caption": "Delete version"
+                                    }
+                                ]
+                            },
+                            {
+                                "caption": "How to use",
+                                "icon": "question-circle",
                                 "action": {
-                                    "alias": "exface.core.DeleteObject",
-                                    "object_alias": "axenox.GenAI.AI_AGENT",
-                                    "input_mapper": {
-                                        "from_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
-                                        "to_object_alias": "axenox.GenAI.AI_AGENT",
-                                        "column_to_column_mappings": [
+                                    "alias": "exface.core.ShowDialog",
+                                    "dialog": {
+                                        "widgets": [
                                             {
-                                                "from": "AI_AGENT",
-                                                "to": "UID"
+                                                "widget_type": "Browser",
+                                                "url": "api/docs/axenox/GenAI/Docs/MCP/Using_CLI_MCP_servers.md"
                                             }
                                         ]
                                     }
                                 }
-                            },
-                            {
-                                "action_alias": "exface.Core.DeleteObject",
-                                "caption": "Delete version",
-                                "visibility": "optional"
                             }
                         ]
                     }
@@ -199,6 +228,7 @@
                             {
                                 "attribute_alias": "AI_AGENT",
                                 "value": "=agent_version_table!AI_AGENT",
+                                "comparator": "[",
                                 "hidden": true,
                                 "apply_on_change": true
                             },

@@ -83,7 +83,7 @@
         {
             "_EXPORT_SUMMARY": "Create a first version, when an agent is created",
             "CREATED_ON": "2026-06-12 22:35:24",
-            "MODIFIED_ON": "2026-06-12 23:51:14",
+            "MODIFIED_ON": "2026-12-01 14:25:06",
             "CREATED_BY_USER": "0x31000000000000000000000000000000",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x11f19d033d5eba029d03025041000001",
@@ -95,40 +95,81 @@
                 "action": {
                     "alias": "exface.Core.CreateData",
                     "object_alias": "axenox.GenAI.AI_AGENT_VERSION",
-                    "input_mapper": {
-                        "from_object_alias": "axenox.GenAI.AI_AGENT",
-                        "to_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
-                        "column_to_column_mappings": [
-                            {
-                                "from": "UID",
-                                "to": "AI_AGENT"
-                            },
-                            {
-                                "from": "='1.0'",
-                                "to": "VERSION"
-                            },
-                            {
-                                "from": [
-                                    "// Multiline text delimited by `\n`",
-                                    "='You are general purpose AI assistant in a no-code platform for business web-apps.",
-                                    "",
-                                    "## Global rules",
-                                    "",
-                                    "",
-                                    "[#introduction#]'"
-                                ],
-                                "to": "INSTRUCTIONS"
-                            },
-                            {
-                                "from": "='{\"concepts\": {\"introduction\": {\"alias\":\"axenox.GenAI.AppDocsConcept\",\"depth\":0,\"app_alias\":\"exface.Core\",\"starting_page\":\"Getting_started/introduction.md\"}}}'",
-                                "to": "CONFIG_UXON"
-                            },
-                            {
-                                "from": "='axenox/genai/AI/Agents/GenericAssistant.php'",
-                                "to": "PROTOTYPE_CLASS"
-                            }
-                        ]
-                    }
+                    "input_mappers": [
+                        {
+                            "from_object_alias": "axenox.GenAI.MCP_SERVER",
+                            "to_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
+                            "column_to_column_mappings": [
+                                {
+                                    "from": "UID",
+                                    "to": "AI_AGENT"
+                                },
+                                {
+                                    "from": "='1.0'",
+                                    "to": "VERSION"
+                                },
+                                {
+                                    "from": [
+                                        "// Multiline text delimited by `\n`",
+                                        "='Use provided tools to...",
+                                        "",
+                                        "## Best practices",
+                                        "",
+                                        "'",
+                                        "",
+                                        ""
+                                    ],
+                                    "to": "INSTRUCTIONS"
+                                },
+                                {
+                                    "from": "='axenox/genai/AI/Agents/McpServer.php'",
+                                    "to": "PROTOTYPE_CLASS"
+                                }
+                            ]
+                        },
+                        {
+                            "from_object_alias": "axenox.GenAI.AI_AGENT",
+                            "to_object_alias": "axenox.GenAI.AI_AGENT_VERSION",
+                            "column_to_column_mappings": [
+                                {
+                                    "from": "UID",
+                                    "to": "AI_AGENT"
+                                },
+                                {
+                                    "from": "='1.0'",
+                                    "to": "VERSION"
+                                },
+                                {
+                                    "from": [
+                                        "// Multiline text delimited by `\n`",
+                                        "='You are an expert AI assistant in a no-code platform for business web-apps.",
+                                        "",
+                                        "## Role and goals",
+                                        "",
+                                        "People talking to you are app designers. They use the platform to built apps for end users. They are primarily business analysts - they design and configure business processes, but do not write traditional code. They do know SQL though.",
+                                        "",
+                                        "## Global rules",
+                                        "",
+                                        "- Answer in - // set language/locale here - e.g. use placeholder with `User()` formula",
+                                        "",
+                                        "## The platform",
+                                        "",
+                                        "",
+                                        "[#introduction#]'"
+                                    ],
+                                    "to": "INSTRUCTIONS"
+                                },
+                                {
+                                    "from": "='{\"concepts\": {\"introduction\": {\"alias\":\"axenox.GenAI.AppDocsConcept\",\"depth\":0,\"app_alias\":\"exface.Core\",\"starting_page\":\"Getting_started/introduction.md\"}}}'",
+                                    "to": "CONFIG_UXON"
+                                },
+                                {
+                                    "from": "='axenox/genai/AI/Agents/GenericAssistant.php'",
+                                    "to": "PROTOTYPE_CLASS"
+                                }
+                            ]
+                        }
+                    ]
                 }
             },
             "OBJECT": "0x11ef8ec22e439a628ec2025041000001",

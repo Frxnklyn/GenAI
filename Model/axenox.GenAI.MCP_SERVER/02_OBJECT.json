@@ -1,0 +1,342 @@
+{
+    "object_alias": "exface.Core.OBJECT",
+    "columns": [
+        {
+            "name": "_EXPORT_SUMMARY",
+            "hidden": true,
+            "attribute_alias": "LABEL"
+        },
+        {
+            "name": "CREATED_ON",
+            "attribute_alias": "CREATED_ON"
+        },
+        {
+            "name": "MODIFIED_ON",
+            "attribute_alias": "MODIFIED_ON"
+        },
+        {
+            "name": "CREATED_BY_USER",
+            "attribute_alias": "CREATED_BY_USER"
+        },
+        {
+            "name": "MODIFIED_BY_USER",
+            "attribute_alias": "MODIFIED_BY_USER"
+        },
+        {
+            "name": "UID",
+            "attribute_alias": "UID"
+        },
+        {
+            "name": "READABLE_FLAG",
+            "attribute_alias": "READABLE_FLAG"
+        },
+        {
+            "name": "WRITABLE_FLAG",
+            "attribute_alias": "WRITABLE_FLAG"
+        },
+        {
+            "name": "COMMENTS",
+            "attribute_alias": "COMMENTS"
+        },
+        {
+            "name": "DOCS",
+            "attribute_alias": "DOCS"
+        },
+        {
+            "name": "NAME",
+            "attribute_alias": "NAME"
+        },
+        {
+            "name": "INHERIT_DATA_SOURCE_BASE_OBJECT",
+            "attribute_alias": "INHERIT_DATA_SOURCE_BASE_OBJECT"
+        },
+        {
+            "name": "DATA_SOURCE",
+            "attribute_alias": "DATA_SOURCE"
+        },
+        {
+            "name": "APP",
+            "attribute_alias": "APP"
+        },
+        {
+            "name": "SHORT_DESCRIPTION",
+            "attribute_alias": "SHORT_DESCRIPTION"
+        },
+        {
+            "name": "PARENT_OBJECT",
+            "attribute_alias": "PARENT_OBJECT"
+        },
+        {
+            "name": "DATA_ADDRESS_PROPS",
+            "attribute_alias": "DATA_ADDRESS_PROPS"
+        },
+        {
+            "name": "DEFAULT_EDITOR_UXON",
+            "attribute_alias": "DEFAULT_EDITOR_UXON"
+        },
+        {
+            "name": "ALIAS",
+            "attribute_alias": "ALIAS"
+        },
+        {
+            "name": "DATA_ADDRESS",
+            "attribute_alias": "DATA_ADDRESS"
+        }
+    ],
+    "rows": [
+        {
+            "_EXPORT_SUMMARY": "MCP server [axenox.GenAI.MCP_SERVER]",
+            "CREATED_ON": "2026-12-01 13:08:09",
+            "MODIFIED_ON": "2026-12-01 13:30:50",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
+            "UID": "0x11f181dddff563fc81dd025041000001",
+            "READABLE_FLAG": 1,
+            "WRITABLE_FLAG": 1,
+            "COMMENTS": "",
+            "DOCS": "",
+            "NAME": "MCP server",
+            "INHERIT_DATA_SOURCE_BASE_OBJECT": 1,
+            "DATA_SOURCE": "0x32000000000000000000000000000000",
+            "APP": "0x11efbd2d8f0ae0babd2dc84bd653ed63",
+            "SHORT_DESCRIPTION": "",
+            "PARENT_OBJECT": "0x11ef8ec22e439a628ec2025041000001",
+            "DATA_ADDRESS_PROPS": null,
+            "DEFAULT_EDITOR_UXON": {
+                "widget_type": "Dialog",
+                "widgets": [
+                    {
+                        "widget_type": "Tabs",
+                        "tabs": [
+                            {
+                                "caption": "Versions",
+                                "widgets": [
+                                    {
+                                        "widget_type": "WidgetGroup",
+                                        "width": "max",
+                                        "columns_in_grid": 2,
+                                        "widgets": [
+                                            {
+                                                "attribute_alias": "UID",
+                                                "widget_type": "InputHidden",
+                                                "id": "uid_field"
+                                            },
+                                            {
+                                                "attribute_alias": "NAME"
+                                            },
+                                            {
+                                                "attribute_alias": "DESCRIPTION",
+                                                "height": 3
+                                            },
+                                            {
+                                                "attribute_alias": "ALIAS",
+                                                "widget_type": "Input",
+                                                "required": false,
+                                                "hint": "Alias of the MCP server. If not set, it will be generated automatically from the servers name."
+                                            },
+                                            {
+                                                "attribute_alias": "APP"
+                                            }
+                                        ]
+                                    },
+                                    {
+                                        "widget_type": "DataTable",
+                                        "caption": "Available versions of this agent",
+                                        "object_alias": "axenox.GenAI.AI_AGENT_VERSION",
+                                        "nowrap": false,
+                                        "height": "max",
+                                        "filters": [
+                                            {
+                                                "attribute_alias": "AI_AGENT",
+                                                "comparator": "==",
+                                                "required": true,
+                                                "hidden": true
+                                            }
+                                        ],
+                                        "columns": [
+                                            {
+                                                "attribute_alias": "ENABLED_FLAG",
+                                                "caption": "On"
+                                            },
+                                            {
+                                                "attribute_alias": "VERSION",
+                                                "caption": "V."
+                                            },
+                                            {
+                                                "attribute_alias": "PROTOTYPE_CLASS__LABEL"
+                                            },
+                                            {
+                                                "attribute_alias": "DATA_CONNECTION__LABEL"
+                                            },
+                                            {
+                                                "attribute_alias": "AI_AGENT_VERSION_SKILL__AI_SKILL__ALIAS:LIST_DISTINCT",
+                                                "caption": "Skills"
+                                            },
+                                            {
+                                                "attribute_alias": "DESCRIPTION"
+                                            }
+                                        ],
+                                        "sorters": [
+                                            {
+                                                "attribute_alias": "VERSION",
+                                                "direction": "desc"
+                                            }
+                                        ],
+                                        "buttons": [
+                                            {
+                                                "action_alias": "exface.Core.ShowObjectCreateDialog",
+                                                "disabled_if": {
+                                                    "operator": "AND",
+                                                    "conditions": [
+                                                        {
+                                                            "value_left": "=uid_field",
+                                                            "comparator": "==",
+                                                            "value_right": ""
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            {
+                                                "action_alias": "exface.Core.ShowObjectEditDialog",
+                                                "bind_to_double_click": true
+                                            },
+                                            {
+                                                "action_alias": "exface.Core.ShowObjectCopyDialog"
+                                            },
+                                            {
+                                                "action_alias": "axenox.GenAI.ToggleAiAgentVersion"
+                                            },
+                                            {
+                                                "action_alias": "axenox.GenAI.AiAgentVersionChangeConnectionDialog"
+                                            },
+                                            {
+                                                "action_alias": "axenox.GenAI.AiAgentVersionRestoreDefaults"
+                                            },
+                                            {
+                                                "action_alias": "exface.Core.DeleteObject"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            },
+                            {
+                                "caption": "Notes, memory",
+                                "widgets": [
+                                    {
+                                        "widget_type": "DataTable",
+                                        "object_alias": "axenox.GenAI.AI_NOTE",
+                                        "filters": [
+                                            {
+                                                "attribute_alias": "AI_AGENT",
+                                                "comparator": "==",
+                                                "required": true,
+                                                "hidden": true
+                                            },
+                                            {
+                                                "caption": "Topic, body",
+                                                "condition_group": {
+                                                    "operator": "OR",
+                                                    "conditions": [
+                                                        {
+                                                            "expression": "TOPIC",
+                                                            "value": "[#value#]",
+                                                            "comparator": "=",
+                                                            "ignore_empty_values": true
+                                                        },
+                                                        {
+                                                            "expression": "NOTE",
+                                                            "value": "[#value#]",
+                                                            "comparator": "=",
+                                                            "ignore_empty_values": true
+                                                        }
+                                                    ]
+                                                }
+                                            },
+                                            {
+                                                "attribute_alias": "TYPE"
+                                            }
+                                        ],
+                                        "columns": [
+                                            {
+                                                "attribute_alias": "TYPE"
+                                            },
+                                            {
+                                                "attribute_alias": "TOPIC"
+                                            },
+                                            {
+                                                "attribute_alias": "MODIFIED_ON"
+                                            },
+                                            {
+                                                "attribute_alias": "USER__LABEL"
+                                            }
+                                        ],
+                                        "sorters": [
+                                            {
+                                                "attribute_alias": "MODIFIED_ON",
+                                                "direction": "desc"
+                                            }
+                                        ],
+                                        "buttons": [
+                                            {
+                                                "action_alias": "exface.Core.ShowObjectEditDialog",
+                                                "bind_to_double_click": true
+                                            },
+                                            {
+                                                "action_alias": "exface.core.DeleteObject"
+                                            }
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "buttons": [
+                    {
+                        "close_dialog": false,
+                        "action": {
+                            "alias": "exface.Core.ShowModelSearchDialog",
+                            "input_mapper": {
+                                "from_object_alias": "axenox.GenAI.AI_AGENT",
+                                "to_object_alias": "exface.Core.SEARCH_RESULT",
+                                "column_to_column_mappings": [
+                                    {
+                                        "from": "=Concatenate('\"', ALIAS_WITH_NS, '\"')",
+                                        "to": "_search_query"
+                                    }
+                                ]
+                            }
+                        }
+                    }
+                ]
+            },
+            "ALIAS": "MCP_SERVER",
+            "DATA_ADDRESS": "exf_ai_agent"
+        }
+    ],
+    "totals_rows": [],
+    "filters": {
+        "operator": "AND",
+        "base_object_alias": "exface.Core.OBJECT",
+        "conditions": [
+            {
+                "expression": "APP",
+                "comparator": "=",
+                "value": "0x11efbd2d8f0ae0babd2dc84bd653ed63",
+                "object_alias": "exface.Core.OBJECT"
+            }
+        ]
+    },
+    "rows_limit": null,
+    "rows_offset": 0,
+    "sorters": [
+        {
+            "attribute_alias": "CREATED_ON",
+            "direction": "ASC"
+        },
+        {
+            "attribute_alias": "UID",
+            "direction": "ASC"
+        }
+    ]
+}
