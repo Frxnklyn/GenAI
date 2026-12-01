@@ -55,6 +55,20 @@ Die Concept-Ausgabe wird beim Rendern des Prompts erzeugt und für diese Concept
 
 **Ergebnis und Grenzen.** Der Markdown-Printer der Dokumentation erzeugt den eingefügten Inhalt. Das Concept schlägt außerdem `GetDocsTool` vor, sodass das Modell relevanten Links bei Bedarf folgen kann. Die Auflösung schlägt fehl, wenn für die App oder Startseite keine Dokumentation vorhanden ist.
 
+## `AppsInstalledConcept`
+
+**Alias:** `axenox.GenAI.AppsInstalledConcept` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CAppsInstalledConcept)
+
+**Zweck.** Gibt dem Agenten einen Überblick über die in der aktuellen Workbench registrierten Apps.
+
+**Geeignet, wenn.** Der Agent die relevante App identifizieren oder deren Dokumentation finden soll.
+
+**Nicht geeignet, wenn.** Der Agent den Inhalt einer bestimmten Dokumentationsseite benötigt. Verwenden Sie `AppDocsConcept`, um diese Seite direkt einzubinden.
+
+**Verwendung.** Weisen Sie den Alias einem Concept-Platzhalter in den Anweisungen des Agenten zu. Zusätzliche Einstellungen sind nicht erforderlich.
+
+**Ergebnis und Grenzen.** Die Markdown-Liste ist nach Alias sortiert und zeigt Name, Alias, den Pfad relativ zum Vendor-Verzeichnis und, falls vorhanden, die Beschreibung jeder App. Sie enthält Links zu `Docs/index.md` und `.github/copilot-instructions.md`, sofern die Dateien vorhanden sind. Eine konfigurierte Einführung (`DOCS_INTRO`) wird ebenfalls verlinkt. Das Concept liest die verlinkten Dateien nicht und fügt keine Tools hinzu.
+
 ## `MarkdownFilesConcept`
 
 **Alias:** `axenox.GenAI.MarkdownFilesConcept` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CMarkdownFilesConcept)
@@ -197,6 +211,7 @@ durch einen Standardwert ersetzt.
 | Anforderung | Concept |
 | --- | --- |
 | Einen kleinen Abschnitt der App-Dokumentation einbeziehen | `AppDocsConcept` |
+| Installierte Apps auflisten und ihre Dokumentation finden | `AppsInstalledConcept` |
 | Gepflegte Markdown-Anweisungsdateien einbeziehen | `MarkdownFilesConcept` |
 | Ausgewählte Metaobjekte als Schema beschreiben | `MetamodelDbmlConcept` |
 | Ausschließlich SQL-basierte Tabellenobjekte beschreiben | `SqlDbmlConcept` |

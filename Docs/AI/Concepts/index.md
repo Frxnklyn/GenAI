@@ -55,6 +55,20 @@ Concept output is generated when the prompt is rendered and cached for that conc
 
 **Result and limits.** The documentation Markdown printer produces the inserted content. The concept also suggests `GetDocsTool`, allowing the model to follow relevant links on demand. Resolution fails when the app or starting page has no documentation.
 
+## `AppsInstalledConcept`
+
+**Alias:** `axenox.GenAI.AppsInstalledConcept` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CAppsInstalledConcept)
+
+**Purpose.** Gives the agent an inventory of apps registered on the current Workbench.
+
+**Use when.** The agent needs to identify the relevant app or find its documentation.
+
+**Do not use when.** The agent needs the contents of a specific documentation page. Use `AppDocsConcept` to include that page directly.
+
+**How to use.** Assign the alias to a concept placeholder in the agent instructions. No additional settings are required.
+
+**Result and limits.** The Markdown list is sorted by alias and includes each app's name, alias, vendor-relative path, and description if set. It links to `Docs/index.md` and `.github/copilot-instructions.md` only when the files exist. It also links to the configured introduction (`DOCS_INTRO`) if set. It does not read the linked files or add tools.
+
 ## `MarkdownFilesConcept`
 
 **Alias:** `axenox.GenAI.MarkdownFilesConcept` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CMarkdownFilesConcept)
@@ -196,6 +210,7 @@ are rejected. Explicit `null` is not replaced by a default.
 | Requirement | Concept |
 | --- | --- |
 | Include a small section of app documentation | `AppDocsConcept` |
+| List installed apps and find their documentation | `AppsInstalledConcept` |
 | Include maintained Markdown instruction files | `MarkdownFilesConcept` |
 | Describe selected metaobjects as a schema | `MetamodelDbmlConcept` |
 | Describe SQL-backed table objects only | `SqlDbmlConcept` |
