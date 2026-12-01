@@ -45,13 +45,13 @@
     ],
     "rows": [
         {
-            "_EXPORT_SUMMARY": "Power UI Knowledge Assistant v1: Power UI Knowledge",
+            "_EXPORT_SUMMARY": "Power UI Knowledge Assistant v1.0: Power UI Knowledge",
             "CREATED_ON": "2026-09-01 12:00:00",
             "MODIFIED_ON": "2026-09-01 12:00:00",
             "CREATED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "MODIFIED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "UID": "0x5e4246bb161d1339c5aef6388bb7c1c8",
-            "LABEL": "Power UI Knowledge Assistant v1: Power UI Knowledge",
+            "LABEL": "Power UI Knowledge Assistant v1.0: Power UI Knowledge",
             "DESCRIPTION": "",
             "AI_AGENT_VERSION": "0x11f1ae7188d9d748ae71025041000001",
             "AI_SKILL": "0x90f383b5104a4c68baecf766bed551d0"

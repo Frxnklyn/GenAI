@@ -167,7 +167,7 @@
                     }
                 }
             },
-            "VERSION": 0.1,
+            "VERSION": "0.1",
             "DESCRIPTION": "Basisversion: erstellt einen neuen Agenten oder fügt genau eine Version für einen bestehenden Agenten hinzu.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,
@@ -358,7 +358,7 @@
                     }
                 }
             },
-            "VERSION": 0.2,
+            "VERSION": "0.2",
             "DESCRIPTION": "Striktere Variante: füllt das JSON-Schema konsequent aus, nutzt klare Entscheidungslogik und erstellt entweder einen Agenten mit erster Version oder genau eine Version für einen bestehenden Agenten.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,
@@ -693,7 +693,7 @@
                     }
                 }
             },
-            "VERSION": 0.3,
+            "VERSION": "0.3",
             "DESCRIPTION": "Erweitert v0.2 um knappe Prompting-Tipps, Power-UI-Kontext sowie GetDocs/ReadFolder für dokumentationsgestütztes Arbeiten mit sichtbaren Links.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,
@@ -1321,7 +1321,7 @@
                     }
                 }
             },
-            "VERSION": 0.4,
+            "VERSION": "0.4",
             "DESCRIPTION": "Erweitert v0.3 um Agenten- und Conversation-Recherche, vollstaendige Prototype-Listen, Connection-Auswahl sowie das Erstellen und Zuordnen wiederverwendbarer Skills.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,

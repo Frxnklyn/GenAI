@@ -61,7 +61,7 @@
     ],
     "rows": [
         {
-            "_EXPORT_SUMMARY": "Power UI Knowledge Assistant v1",
+            "_EXPORT_SUMMARY": "Power UI Knowledge Assistant v1.0",
             "CREATED_ON": "2026-08-19 08:45:15",
             "MODIFIED_ON": "2026-09-01 00:00:00",
             "CREATED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
@@ -79,7 +79,7 @@
                     "Zeig mir ein kleines UXON-Beispiel für ein Widget und erkläre es."
                 ]
             },
-            "VERSION": 1,
+            "VERSION": "1.0",
             "DESCRIPTION": "Power UI knowledge without an embedded introduction to the available tools.",
             "AI_AGENT": "0x11f1a3edf5a506e2a3ed025041000001",
             "ENABLED_FLAG": 1,
@@ -113,7 +113,7 @@
                     "Zeig mir ein kleines UXON-Beispiel für ein Widget und nenne die verwendeten Dokumentationsquellen."
                 ]
             },
-            "VERSION": 1.1,
+            "VERSION": "1.1",
             "DESCRIPTION": "Power UI knowledge with tool introductions and guidance for documented answers with links.",
             "AI_AGENT": "0x11f1a3edf5a506e2a3ed025041000001",
             "ENABLED_FLAG": 1,

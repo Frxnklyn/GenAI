@@ -57,13 +57,13 @@
             "AI_SKILL": "0x11f1830f39c2a7ca830f025041000001"
         },
         {
-            "_EXPORT_SUMMARY": "Admin AI Assistant v2.0: Read vendor folder",
+            "_EXPORT_SUMMARY": "Admin AI Assistant v2.0: Read code in vendor folder",
             "CREATED_ON": "2026-11-27 15:10:01",
             "MODIFIED_ON": "2026-11-27 15:10:01",
             "CREATED_BY_USER": "0x31000000000000000000000000000000",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x11f18d5a3c6245b88d5a025041000001",
-            "LABEL": "Admin AI Assistant v2.0: Read vendor folder",
+            "LABEL": "Admin AI Assistant v2.0: Read code in vendor folder",
             "DESCRIPTION": null,
             "AI_AGENT_VERSION": "0x11f09c3c3860f7dc9c3c025041000001",
             "AI_SKILL": "0x11f193839b1ab1ec9383025041000001"
