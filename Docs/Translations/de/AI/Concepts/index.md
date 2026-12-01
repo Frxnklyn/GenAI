@@ -55,6 +55,20 @@ Die Concept-Ausgabe wird beim Rendern des Prompts erzeugt und für diese Concept
 
 **Ergebnis und Grenzen.** Der Markdown-Printer der Dokumentation erzeugt den eingefügten Inhalt. Das Concept schlägt außerdem `GetDocsTool` vor, sodass das Modell relevanten Links bei Bedarf folgen kann. Die Auflösung schlägt fehl, wenn für die App oder Startseite keine Dokumentation vorhanden ist.
 
+## `AppFolderConcept`
+
+**Alias:** `axenox.GenAI.AppFolderConcept` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CAppFolderConcept)
+
+**Zweck.** Listet die in der aktuellen Workbench registrierten Prototypordner auf, damit der Agent weiß, wo er PHP-Prototypklassen finden oder ablegen kann.
+
+**Geeignet, wenn.** Der Agent mit App-Code arbeitet und einen kurzen Überblick über die Konventionen für Ordner und Klassennamen benötigt.
+
+**Nicht geeignet, wenn.** Der Agent eine bestimmte Klasse finden oder prüfen soll, ob ein Ordner in einer bestimmten App existiert. Das Concept durchsucht keine App-Dateien.
+
+**Verwendung.** Weisen Sie den Alias einem Concept-Platzhalter in den Anweisungen des Agenten zu. Zusätzliche Einstellungen sind nicht erforderlich.
+
+**Ergebnis und Grenzen.** Die Markdown-Liste ist nach Ordnerpfaden relativ zum App-Stammverzeichnis sortiert. Sie enthält nur Komponententypen mit einem registrierten Prototypordner und nennt das Suffix für Klassennamen nur, wenn eines hinterlegt ist. Das Concept fügt keine Tools hinzu.
+
 ## `AppsInstalledConcept`
 
 **Alias:** `axenox.GenAI.AppsInstalledConcept` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CAppsInstalledConcept)
@@ -211,6 +225,7 @@ durch einen Standardwert ersetzt.
 | Anforderung | Concept |
 | --- | --- |
 | Einen kleinen Abschnitt der App-Dokumentation einbeziehen | `AppDocsConcept` |
+| Ordner zum Suchen oder Ablegen von Prototypklassen finden | `AppFolderConcept` |
 | Installierte Apps auflisten und ihre Dokumentation finden | `AppsInstalledConcept` |
 | Gepflegte Markdown-Anweisungsdateien einbeziehen | `MarkdownFilesConcept` |
 | Ausgewählte Metaobjekte als Schema beschreiben | `MetamodelDbmlConcept` |

@@ -55,6 +55,20 @@ Concept output is generated when the prompt is rendered and cached for that conc
 
 **Result and limits.** The documentation Markdown printer produces the inserted content. The concept also suggests `GetDocsTool`, allowing the model to follow relevant links on demand. Resolution fails when the app or starting page has no documentation.
 
+## `AppFolderConcept`
+
+**Alias:** `axenox.GenAI.AppFolderConcept` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CAppFolderConcept)
+
+**Purpose.** Lists the prototype folders registered in the current Workbench so the agent knows where to find or place PHP prototype classes.
+
+**Use when.** The agent works with app code and needs a short guide to the folder and class naming conventions.
+
+**Do not use when.** The agent needs to find a specific class or verify that a folder exists in a particular app. This concept does not scan app files.
+
+**How to use.** Assign the alias to a concept placeholder in the agent instructions. No additional settings are required.
+
+**Result and limits.** The Markdown list is sorted by folder path relative to the app root. It includes only component types with a registered prototype folder and mentions a class suffix only when one is defined. The concept does not add tools.
+
 ## `AppsInstalledConcept`
 
 **Alias:** `axenox.GenAI.AppsInstalledConcept` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CAppsInstalledConcept)
@@ -210,6 +224,7 @@ are rejected. Explicit `null` is not replaced by a default.
 | Requirement | Concept |
 | --- | --- |
 | Include a small section of app documentation | `AppDocsConcept` |
+| Find where to look for or place prototype classes | `AppFolderConcept` |
 | List installed apps and find their documentation | `AppsInstalledConcept` |
 | Include maintained Markdown instruction files | `MarkdownFilesConcept` |
 | Describe selected metaobjects as a schema | `MetamodelDbmlConcept` |
