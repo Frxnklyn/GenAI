@@ -116,11 +116,11 @@ class ImportAgent extends GenericAssistant
             $response->setData($importedSheet);
 
             if ($this->willSaveData()) {
-                $response->addOKStatusMessage('Data saved successfully.');
+                $response->addStatusMessageSuccess('Data saved successfully.');
             } else {
                 $warning = new AiPromptError($this, $prompt, 'Data import completed, but data was not saved.');
                 $conversation->saveWarnings([$warning]);
-                $response->addErrorStatusMessage('Data not saved.');
+                $response->addStatusMessageError('Data not saved.');
             }
 
             return $response;
@@ -593,7 +593,7 @@ class ImportAgent extends GenericAssistant
         $warning = new AiPromptError($this, $prompt, 'AI response did not contain import data. Nothing to import.');
         $conversation = $conversation ?? AiFactory::createConversationFromUid($this, $response->getConversationId());
         $conversation->saveWarnings([$warning]);
-        $response->addErrorStatusMessage('No data generated.');
+        $response->addStatusMessageError('No data generated.');
         return $response;
     }
 

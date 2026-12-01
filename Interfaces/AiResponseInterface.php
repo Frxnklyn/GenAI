@@ -48,7 +48,7 @@ interface AiResponseInterface extends ResultDataInterface
      * @param string $message
      * @return AiResponseInterface
      */
-    public function addOKStatusMessage(string $message) : AiResponseInterface;
+    public function addStatusMessageSuccess(string $message) : AiResponseInterface;
     
     /**
      * Adds an error status message to the response.
@@ -56,7 +56,7 @@ interface AiResponseInterface extends ResultDataInterface
      * @param string $message
      * @return AiResponseInterface
      */
-    public function addErrorStatusMessage(string $message) : AiResponseInterface;
+    public function addStatusMessageError(string $message) : AiResponseInterface;
 
     /**
      * return a html part for deepchat

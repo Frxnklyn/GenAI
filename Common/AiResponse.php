@@ -114,7 +114,7 @@ class AiResponse extends ResultData implements AiResponseInterface
     }
     
     /**
-     * Adds a designer-facing status message without changing the retained answer.
+     * Adds a user-facing status messages to be show in the chat without changing the LLM answer.
      * 
      * @param string $text
      * @param string $color
@@ -122,34 +122,34 @@ class AiResponse extends ResultData implements AiResponseInterface
      */
     protected function addSatusMessage(string $text,string $color) : self
     {
+        // FIXME added HTML here is a really bad idea. We should use the regular Message object and let the UI decide
+        // how to render it. But for now, this is a quick solution to get status messages into the chat.
         $this->statusMessages[] = [
             'role' => 'ai',
             'html' => '<div style="color:' . $color . '; font-weight:500;">' . htmlspecialchars($text, ENT_QUOTES, 'UTF-8') . '</div>'
-        ];;
+        ];
         return $this;
     }
     
-    //TODO Change to Sematic Colors
     /**
-     * Adds an error status message to the response.
+     * Adds a red status notice for the user without treating it as a request failure.
      * 
      * @param string $message
      * @return self
      */
-    public function addErrorStatusMessage(string $message) : self
+    public function addStatusMessageError(string $message) : self
     {
         $this->addSatusMessage($message, 'red');
         return $this;
     }
     
-    //TODO Change to Sematic Colors
     /**
      * Adds a successful status message to the response.
      * 
      * @param string $message
      * @return self
      */
-    public function addOKStatusMessage(string $message) : self
+    public function addStatusMessageSuccess(string $message) : self
     {
         $this->addSatusMessage($message, 'green');
         return $this;
