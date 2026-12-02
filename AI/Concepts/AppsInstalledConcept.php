@@ -52,12 +52,7 @@ class AppsInstalledConcept extends AbstractConcept
             $name = MarkdownDataType::escapeString($app['NAME']);
             $alias = MarkdownDataType::escapeCodeInline($app['ALIAS']);
             $vendorRelativePath = MarkdownDataType::escapeCodeInline($path);
-            $entry = "- **{$name}** ($alias) - Vendor path: $vendorRelativePath";
-
             $description = trim(str_replace(["\r\n", "\n", "\r"], ' ', $app['DESCRIPTION'] ?? ''));
-            if ($description !== '') {
-                $entry .= "\n  - Description: " . MarkdownDataType::escapeString($description);
-            }
 
             $links = [];
             $optionalFiles = [
@@ -67,7 +62,7 @@ class AppsInstalledConcept extends AbstractConcept
             foreach ($optionalFiles as $label => $file) {
                 $filePath = $path . '/' . $file;
                 if (is_file(FilePathDataType::join([$vendorPath, $filePath]))) {
-                    $links[] = $this->buildLink($label, $this->buildDocsUrl($filePath));
+                    $links[] = MarkdownDataType::buildMarkdownLink($label, $this->buildDocsUrl($filePath));
                 }
             }
 
@@ -77,12 +72,19 @@ class AppsInstalledConcept extends AbstractConcept
                 if (! preg_match('~^(https?://|/?api/docs/)~i', $intro)) {
                     $intro = $this->buildDocsUrl($intro);
                 }
-                $links[] = $this->buildLink('Introduction', $intro);
+                $links[] = MarkdownDataType::buildMarkdownLink('Introduction', $intro);
             }
 
-            if ($links !== []) {
-                $entry .= "\n  - Links: " . implode(', ', $links);
+
+            $entry = "- **{$name}** - `$alias`";
+            if ($description !== '') {
+                $entry .= " - " . MarkdownDataType::escapeString($description);
             }
+            $entry .=       "\n   - Path in vendor folder: `$vendorRelativePath`";
+            if ($links !== []) {
+                $entry .=   "\n  - Links: " . implode(', ', $links);
+            }
+            
             $entries[] = $entry;
         }
 
@@ -122,18 +124,5 @@ class AppsInstalledConcept extends AbstractConcept
     {
         $segments = explode('/', FilePathDataType::normalize($path, '/'));
         return DocsFacade::buildUrlToFile(implode('/', array_map('rawurlencode', $segments)));
-    }
-
-    /**
-     * Keeps whitespace and Markdown delimiters in a URL from breaking the link.
-     * 
-     * @param string $label
-     * @param string $url
-     * @return string
-     */
-    private function buildLink(string $label, string $url) : string
-    {
-        $destination = preg_replace_callback('/[\s()<>\\\\]/', static fn(array $match) => rawurlencode($match[0]), $url);
-        return "[$label]($destination)";
     }
 }
