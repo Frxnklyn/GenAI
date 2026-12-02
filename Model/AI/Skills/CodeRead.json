@@ -57,13 +57,13 @@
     ],
     "rows": [
         {
-            "_EXPORT_SUMMARY": "Read vendor folder",
+            "_EXPORT_SUMMARY": "Read code in vendor folder",
             "CREATED_ON": "2026-11-19 18:21:07",
-            "MODIFIED_ON": "2026-11-27 15:17:37",
+            "MODIFIED_ON": "2026-12-01 19:20:06",
             "CREATED_BY_USER": "0x31000000000000000000000000000000",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x11f193839b1ab1ec9383025041000001",
-            "NAME": "Read vendor folder",
+            "NAME": "Read code in vendor folder",
             "ALIAS": "CodeRead",
             "DESCRIPTION": "Search and read any file in the vendor folder (PHP and JS code)",
             "APP": "0x11efbd2d8f0ae0babd2dc84bd653ed63",
@@ -71,9 +71,24 @@
                 "// Multiline text delimited by `\n`",
                 "# Reading code in `vendor` folder",
                 "",
-                "Use `ReadVendorFile` and `SearchVendorFolder` for read-only access to files in the vendor folder. The vendors `exface` and  `axenox`  supply most of our infrastructure packages. Payload apps normally have their own verndors."
+                "Use `ReadVendorFile` and `SearchVendorFolder` for read-only access to files in the vendor folder. The vendor folders contains.",
+                "",
+                "- Regular PHP packages, ",
+                "- NPM and Bower packages installed via Asset-Packagist",
+                "- Our apps. Apps have a `extra/app` in their `composer.json`",
+                "",
+                "**WARNING:** the vendor folder is pretty big! Always use a good path pattern when searching! ",
+                "",
+                "## Folders of installed apps",
+                "",
+                "\\[#installed_apps#]"
             ],
             "CONFIG_UXON": {
+                "concepts": {
+                    "installed_apps": {
+                        "alias": "axenox.GenAI.AppsInstalledConcept"
+                    }
+                },
                 "tools": {
                     "ReadVendorFile": {
                         "alias": "axenox.GenAI.FileReadTool",
