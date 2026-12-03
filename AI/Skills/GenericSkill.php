@@ -11,6 +11,7 @@ use axenox\GenAI\Interfaces\AiTaskHandlerInterface;
 use axenox\GenAI\Uxon\AiSkillUxonSchema;
 use exface\Core\CommonLogic\Traits\ImportUxonObjectTrait;
 use exface\Core\CommonLogic\UxonObject;
+use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\Exceptions\RuntimeException;
 use exface\Core\Interfaces\AppInterface;
 use exface\Core\Templates\BracketHashStringTemplateRenderer;
@@ -301,7 +302,8 @@ class GenericSkill implements AiSkillInterface
             foreach ($this->skills as $skill) {
                 $renderer->addPlaceholder($skill);
             }
-            $this->renderedInstructions = $renderer->render($this->instructions);
+            // Cleanup `\[` and `\~` escaping often added by WYSIWYG editors, but breaking our placeholders
+            $this->renderedInstructions = $renderer->render(MarkdownDataType::sanitizePlaceholders($this->instructions));
         }
 
         return $this->renderedInstructions;

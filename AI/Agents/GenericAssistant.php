@@ -15,6 +15,7 @@ use axenox\GenAI\Uxon\AiAgentUxonSchema;
 use exface\Core\CommonLogic\UxonObject;
 use axenox\GenAI\Factories\AiFactory;
 use exface\Core\DataTypes\BooleanDataType;
+use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\Exceptions\UnexpectedValueException;
 use exface\Core\Factories\DataConnectionFactory;
 use axenox\GenAI\Interfaces\AiAgentInterface;
@@ -432,7 +433,8 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
                 } else {
                     $systemPrompt = $this->systemPrompt;
                 }
-                $this->systemPromptRendered = $renderer->render($systemPrompt ?? '');
+                // Cleanup `\[` and `\~` escaping often added by WYSIWYG editors, but breaking our placeholders
+                $this->systemPromptRendered = $renderer->render(MarkdownDataType::sanitizePlaceholders($systemPrompt ?? ''));
                 $this->systemPromptRendered .= $this->renderSkills();
             } catch (\Throwable $e) {
                 throw new AiConceptRenderingError($renderer, 'Cannot apply AI concepts. ' . $e->getMessage(), null, $e, $systemPrompt);
