@@ -45,7 +45,7 @@ the original file objects are used. Reopened conversations use the stored file s
 | Run a tightly controlled local command | `CommandLineTool` |
 | Inspect Git changes and history | `GitTool` |
 | Validate PHP syntax | `DevLintPHPTool` |
-| Read or save ExFace object data | `DataSheetReadTool` or `DataSheetImportTool` |
+| Read or write ExFace object data | `DataSheetReadTool` or `DataSheetWriteTool`; `DataSheetImportTool` for configured import schemas |
 | Reference or create registry-approved model components | `ModelComponentSaveTool` |
 | Retrieve the physical schema of an SQL connection | `SqlDbmlTool` |
 | Find object data by a configured attribute | `ModelObjectSearchTool` |
@@ -411,6 +411,76 @@ The allow-list is checked against the resolved main object's alias before readin
 **Return value.** The tool returns a string result created by `renderOutput()`. The final output always starts with a brief sentence such as `Read data of object ...`, followed by the selected payload (`markdown_table`, `markdown`, or `json`), and then optionally appends the object description block if enabled.
 
 **Warnings and recoverable issues.** Unsupported or invalid configuration values are treated as warnings rather than fatal errors. The tool falls back to the safe default and keeps the response running. Empty result sets also produce a warning, while failed object-description rendering is swallowed and logged as a warning without breaking the tool result.
+
+## `DataSheetWriteTool`
+
+**Alias:** `axenox.GenAI.DataSheetWriteTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CDataSheetWriteTool)
+
+**Purpose.** Creates or updates rows using compact, object-independent DataSheets. This is a simpler alternative to `DataSheetImportTool` when the designer only needs to configure which objects the agent may write.
+
+**Use when.** The agent knows the target object and its writable attributes and needs to create or update records without a separate schema for every object.
+
+**Do not use when.** Do not guess aliases or expose unrestricted writes. Use `ModelObjectInfoTool` to verify metadata first. For nested sheets or field-specific import schemas, use `DataSheetImportTool`; for reading, use `DataSheetReadTool`.
+
+| UXON property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `allowed_objects` | array | Yes | Non-empty list of fully qualified object aliases or delimited regular expressions. Plain aliases are case-insensitive; regex flags control case sensitivity. Missing, empty or invalid configuration is an error: nothing is writable by default. |
+
+```json
+{
+  "alias": "axenox.GenAI.DataSheetWriteTool",
+  "name": "write_products",
+  "allowed_objects": ["my.App.PRODUCT"]
+}
+```
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `data_sheet` | Yes | Structured object with `object_alias`, `columns` and positional `rows`. |
+| `operation` | Yes | `create` for new records or `update` for existing records; no upsert. |
+
+**Create example.**
+
+```json
+{
+  "operation": "create",
+  "data_sheet": {
+    "object_alias": "my.App.PRODUCT",
+    "columns": [
+      {"expression": "NAME"},
+      {"expression": "PRICE"}
+    ],
+    "rows": [
+      ["New product", 19.5]
+    ]
+  }
+}
+```
+
+**Update example.**
+
+```json
+{
+  "operation": "update",
+  "data_sheet": {
+    "object_alias": "my.App.PRODUCT",
+    "columns": [
+      {"expression": "UID"},
+      {"expression": "NAME"},
+      {"expression": "PRICE"}
+    ],
+    "rows": [
+      ["123", "Updated product", 24.5]
+    ]
+  }
+}
+```
+
+**How to use.** Every row must contain exactly one value per column, in column order. Values can be strings, numbers, booleans or `null`. Null requests an empty value; omit columns that should remain unchanged. Updates reject null or empty values for required attributes instead of silently ignoring them. Defaults on create, fixed values and behaviors can replace supplied values under the normal DataSheet rules. Both `columns` and `rows` must be non-empty. Duplicate expressions, named row objects, additional DataSheet options and nested cell data are rejected. The tool converts positional rows to standard UXON row objects and uses normal DataSheet import.
+
+**Runtime rules and limits.** The resolved object must match `allowed_objects` before writing. Only direct writable attributes (and the UID identifying rows) are supported; relation paths, formulas, constants, aggregated columns, nested sheets and filter-based updates are rejected. Write related objects through separate calls for explicitly allowed targets. Updates require the object's UID column and a single, non-empty UID in every row; UID lists using the attribute's configured delimiter are rejected. The tool calls `dataCreate(false)` or `dataUpdate(false)`, so creates do not update existing records and updates do not create missing records. Normal DataSheet validation, transactions and behaviors remain active. There is no read-style pagination or row cap.
+
+**Result.** A Markdown-compatible string reports the operation, affected row count and object alias, for example `Updated 1 row(s) in "my.App.PRODUCT".` Invalid inputs or failed writes produce tool errors.
 
 ## `ModelObjectSearchTool`
 

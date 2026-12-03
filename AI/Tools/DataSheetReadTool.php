@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\AllowedObjectsTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
@@ -12,9 +13,7 @@ use exface\Core\CommonLogic\Actions\ServiceParameter;
 use exface\Core\CommonLogic\UxonObject;
 use exface\Core\DataTypes\JsonSchemaDataType;
 use exface\Core\DataTypes\MarkdownDataType;
-use exface\Core\DataTypes\RegularExpressionDataType;
 use exface\Core\Exceptions\DataSheets\DataSheetReadError;
-use exface\Core\Exceptions\UnexpectedValueException;
 use exface\Core\Facades\DocsFacade\MarkdownPrinters\ObjectMarkdownPrinter;
 use exface\Core\Factories\DataSheetFactory;
 use exface\Core\Factories\DataTypeFactory;
@@ -134,6 +133,8 @@ use exface\Core\Interfaces\WorkbenchInterface;
  */
 class DataSheetReadTool extends AbstractAiTool
 {
+    use AllowedObjectsTrait;
+
     public const ARG_DATA_SHEET = 'data_sheet';
 
     public const OUTPUT_MARKDOWN_TABLE = 'markdown_table';
@@ -154,68 +155,6 @@ class DataSheetReadTool extends AbstractAiTool
     private $headerLevel = 2;
     private $includeObjectDescription = null;
     private array $warnings = [];
-    private array $allowedObjects = [];
-
-    /**
-     * Restrict the main query object to exact aliases or regular expressions.
-     * 
-     * Use fully qualified object aliases, matched case-insensitively, or delimited
-     * regular expressions such as `/^exface\.Core\./`. Regex flags control case
-     * sensitivity. An omitted or empty array allows any object accessible to the
-     * current user. Related attributes remain subject to normal DataSheet permissions.
-     * 
-     * @uxon-property allowed_objects
-     * @uxon-type array
-     * @uxon-default []
-     * @uxon-template ["exface.Core.PAGE", "/^exface\\.Core\\./"]
-     * 
-     * @param UxonObject $patterns
-     * @return DataSheetReadTool
-     */
-    protected function setAllowedObjects(UxonObject $patterns): DataSheetReadTool
-    {
-        $validated = [];
-        foreach ($patterns as $pattern) {
-            if (! is_string($pattern) || trim($pattern) === '') {
-                throw new UnexpectedValueException('allowed_objects entries must be non-empty strings.');
-            }
-            $pattern = trim($pattern);
-            if (RegularExpressionDataType::isRegex($pattern) && @preg_match($pattern, '') === false) {
-                throw new UnexpectedValueException('Invalid regular expression in allowed_objects: ' . $pattern);
-            }
-            $validated[] = $pattern;
-        }
-        $this->allowedObjects = array_values(array_unique($validated));
-        return $this;
-    }
-
-    /**
-     * Rejects a resolved main object alias that does not match the configured allow-list.
-     * 
-     * @param string $objectAlias
-     * @param TaskInterface $prompt
-     * @return void
-     */
-    protected function checkObjectAllowed(string $objectAlias, TaskInterface $prompt): void
-    {
-        if ($this->allowedObjects === []) {
-            return;
-        }
-        foreach ($this->allowedObjects as $pattern) {
-            if (RegularExpressionDataType::isRegex($pattern)) {
-                $match = preg_match($pattern, $objectAlias);
-                if ($match === false) {
-                    throw new AiToolRuntimeError($this, $prompt, 'Failed to match allowed_objects pattern: ' . preg_last_error_msg());
-                }
-                if ($match === 1) {
-                    return;
-                }
-            } elseif (strcasecmp($objectAlias, $pattern) === 0) {
-                return;
-            }
-        }
-        throw new AiToolRuntimeError($this, $prompt, 'Object "' . $objectAlias . '" is not in allowed_objects.');
-    }
 
     /**
      * @uxon-property output_mode

@@ -46,7 +46,7 @@ gespeicherten Dateikopien.
 | Einen streng kontrollierten lokalen Befehl ausführen | `CommandLineTool` |
 | Git-Änderungen und Historie untersuchen | `GitTool` |
 | PHP-Syntax validieren | `DevLintPHPTool` |
-| ExFace-Objektdaten lesen oder speichern | `DataSheetReadTool` oder `DataSheetImportTool` |
+| ExFace-Objektdaten lesen oder schreiben | `DataSheetReadTool` oder `DataSheetWriteTool`; `DataSheetImportTool` für konfigurierte Importschemas |
 | Registry-freigegebene Modellkomponenten referenzieren oder erstellen | `ModelComponentSaveTool` |
 | Das physische Schema einer SQL-Verbindung abrufen | `SqlDbmlTool` |
 | Objektdaten anhand eines konfigurierten Attributs finden | `ModelObjectSearchTool` |
@@ -417,6 +417,76 @@ Die Liste wird vor dem Lesen gegen den Alias des aufgelösten Hauptobjekts gepr�
 **Rückgabewert.** Das Tool liefert einen String, der durch `renderOutput()` erzeugt wird. Die Ausgabe beginnt immer mit einem kurzen Satz wie `Read data of object ...`, gefolgt vom gewählten Payload (`markdown_table`, `markdown` oder `json`) und optional einem Objektbeschreibungsblock, wenn das aktiviert ist.
 
 **Warnungen und behebbare Fehler.** Nicht unterstützte oder ungültige Konfigurationen werden als Warnungen behandelt, nicht als harte Fehler. Das Tool fällt auf den sicheren Standardwert zurück und setzt die Antwort fort. Leere Ergebnismengen erzeugen ebenfalls eine Warnung; das Rendern der Objektbeschreibung wird bei Fehlern abgefangen und als Warnung geloggt, ohne das Tool-Ergebnis zu brechen.
+
+## `DataSheetWriteTool`
+
+**Alias:** `axenox.GenAI.DataSheetWriteTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CDataSheetWriteTool)
+
+**Zweck.** Erstellt oder aktualisiert Zeilen mit kompakten, objektunabhängigen DataSheets. Dies ist eine einfachere Alternative zu `DataSheetImportTool`, wenn der Designer nur festlegen muss, welche Objekte der Agent schreiben darf.
+
+**Verwenden, wenn.** Der Agent das Zielobjekt und seine schreibbaren Attribute kennt und Datensätze ohne separates Schema für jedes Objekt erstellen oder aktualisieren soll.
+
+**Nicht verwenden, wenn.** Erraten Sie keine Aliasse und erlauben Sie keine uneingeschränkten Schreibzugriffe. Prüfen Sie Metadaten zuerst mit `ModelObjectInfoTool`. Für verschachtelte Sheets oder feldspezifische Importschemas verwenden Sie `DataSheetImportTool`; zum Lesen verwenden Sie `DataSheetReadTool`.
+
+| UXON-Eigenschaft | Typ | Erforderlich | Beschreibung |
+| --- | --- | --- | --- |
+| `allowed_objects` | array | Ja | Nicht leere Liste vollqualifizierter Objektaliasse oder regulärer Ausdrücke mit Begrenzungszeichen. Einfache Aliasse beachten keine Groß-/Kleinschreibung; Regex-Flags steuern diese. Fehlende, leere oder ungültige Konfiguration ist ein Fehler: Standardmäßig ist nichts schreibbar. |
+
+```json
+{
+  "alias": "axenox.GenAI.DataSheetWriteTool",
+  "name": "write_products",
+  "allowed_objects": ["my.App.PRODUCT"]
+}
+```
+
+| Argument | Erforderlich | Beschreibung |
+| --- | --- | --- |
+| `data_sheet` | Ja | Strukturiertes Objekt mit `object_alias`, `columns` und positionsbasierten `rows`. |
+| `operation` | Ja | `create` für neue oder `update` für vorhandene Datensätze; kein Upsert. |
+
+**Beispiel zum Erstellen.**
+
+```json
+{
+  "operation": "create",
+  "data_sheet": {
+    "object_alias": "my.App.PRODUCT",
+    "columns": [
+      {"expression": "NAME"},
+      {"expression": "PRICE"}
+    ],
+    "rows": [
+      ["New product", 19.5]
+    ]
+  }
+}
+```
+
+**Beispiel zum Aktualisieren.**
+
+```json
+{
+  "operation": "update",
+  "data_sheet": {
+    "object_alias": "my.App.PRODUCT",
+    "columns": [
+      {"expression": "UID"},
+      {"expression": "NAME"},
+      {"expression": "PRICE"}
+    ],
+    "rows": [
+      ["123", "Updated product", 24.5]
+    ]
+  }
+}
+```
+
+**Verwendung.** Jede Zeile muss genau einen Wert je Spalte in Spaltenreihenfolge enthalten. Werte können Strings, Zahlen, boolesche Werte oder `null` sein. Null fordert einen leeren Wert an; lassen Sie Spalten weg, die unverändert bleiben sollen. Aktualisierungen lehnen Null- oder Leerwerte für Pflichtattribute ab, statt sie stillschweigend zu ignorieren. Standardwerte beim Erstellen, feste Werte und Behaviors können übergebene Werte gemäß den normalen DataSheet-Regeln ersetzen. `columns` und `rows` müssen beide nicht leer sein. Doppelte Ausdrücke, Zeilenobjekte mit benannten Feldern, zusätzliche DataSheet-Optionen und verschachtelte Zellwerte werden abgelehnt. Das Tool wandelt positionsbasierte Zeilen in normale UXON-Zeilenobjekte um und verwendet den regulären DataSheet-Import.
+
+**Laufzeitregeln und Grenzen.** Das aufgelöste Objekt muss vor dem Schreiben zu `allowed_objects` passen. Nur direkte schreibbare Attribute (und die UID zur Zeilenidentifikation) werden unterstützt; Relationspfade, Formeln, Konstanten, aggregierte Spalten, verschachtelte Sheets und filterbasierte Aktualisierungen werden abgelehnt. Schreiben Sie verbundene Objekte durch separate Aufrufe für ausdrücklich erlaubte Ziele. Aktualisierungen verlangen die UID-Spalte des Objekts und eine einzelne, nicht leere UID in jeder Zeile; UID-Listen mit dem konfigurierten Trennzeichen des Attributs werden abgelehnt. Das Tool ruft `dataCreate(false)` oder `dataUpdate(false)` auf: Erstellen aktualisiert keine vorhandenen Datensätze und Aktualisieren erstellt keine fehlenden Datensätze. Reguläre DataSheet-Validierung, Transaktionen und Behaviors bleiben aktiv. Es gibt keine Pagination oder Zeilenobergrenze wie beim Lesen.
+
+**Ergebnis.** Ein Markdown-kompatibler String nennt Operation, Anzahl betroffener Zeilen und Objektalias, beispielsweise `Updated 1 row(s) in "my.App.PRODUCT".` Ungültige Eingaben oder fehlgeschlagene Schreibvorgänge erzeugen Tool-Fehler.
 
 ## `ModelObjectSearchTool`
 
