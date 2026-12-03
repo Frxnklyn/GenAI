@@ -395,13 +395,16 @@ The full result starts with a search summary. Extracts include source line numbe
 
 **Result and limits.** The result contains a Markdown table by default; the other output modes are described below. Normal ExFace object permissions and DataSheet read restrictions apply. Invalid object aliases, expressions, or filters produce errors.
 
-**Configuration.** The tool exposes three UXON properties that control formatting and context:
+**Configuration.** The tool exposes UXON properties that control object access, formatting and context:
 
 | UXON property | Type | Default | Description |
 | --- | --- | --- | --- |
+| `allowed_objects` | array | `[]` | Restricts the main query object to fully qualified aliases (case-insensitive) or delimited regular expressions, e.g. `["exface.Core.PAGE", "/^exface\\.Core\\./"]`. Regex flags control case sensitivity. Omitted or empty means any object accessible to the current user is allowed. Invalid or empty entries produce configuration errors. |
 | `output_mode` | enum | `markdown_table` | One of `markdown_table`, `markdown`, or `json`. |
 | `header_level` | integer | `2` | Markdown heading level used for section headers, allowed range 1-6. Invalid values trigger a warning and fall back to `2`. |
 | `include_object_description` | boolean | `true` for `markdown_table`, else `false` | Adds a short object description block after the rendered data if available. |
+
+The allow-list is checked against the resolved main object's alias before reading, including when a prepared DataSheet or object UID is supplied. It does not restrict related objects referenced by attribute relation paths; normal DataSheet permissions still apply. Configured patterns are included in the runtime rules.
 
 **Output modes.** The tool supports three renderings: `markdown_table` (default), `markdown`, and `json`. `markdown_table` is best for multi-row result sets. `markdown` switches to a record-by-record summary for empty, single-row, or wide results, where a compact table is not the clearest representation.
 

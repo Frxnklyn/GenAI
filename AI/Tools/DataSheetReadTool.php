@@ -12,7 +12,9 @@ use exface\Core\CommonLogic\Actions\ServiceParameter;
 use exface\Core\CommonLogic\UxonObject;
 use exface\Core\DataTypes\JsonSchemaDataType;
 use exface\Core\DataTypes\MarkdownDataType;
+use exface\Core\DataTypes\RegularExpressionDataType;
 use exface\Core\Exceptions\DataSheets\DataSheetReadError;
+use exface\Core\Exceptions\UnexpectedValueException;
 use exface\Core\Facades\DocsFacade\MarkdownPrinters\ObjectMarkdownPrinter;
 use exface\Core\Factories\DataSheetFactory;
 use exface\Core\Factories\DataTypeFactory;
@@ -28,6 +30,9 @@ use exface\Core\Interfaces\WorkbenchInterface;
  * `output_mode` to select Markdown or JSON instead.
  * Runtime rules require verified attribute aliases for columns and filters. Allowed
  * filter comparators are listed in the argument schema.
+ * Use `allowed_objects` to restrict the main query object to fully qualified aliases
+ * or delimited regular expressions. Without this restriction, any object accessible
+ * to the current user can be read.
  * 
  * ## Example tool
  * 
@@ -149,6 +154,68 @@ class DataSheetReadTool extends AbstractAiTool
     private $headerLevel = 2;
     private $includeObjectDescription = null;
     private array $warnings = [];
+    private array $allowedObjects = [];
+
+    /**
+     * Restrict the main query object to exact aliases or regular expressions.
+     * 
+     * Use fully qualified object aliases, matched case-insensitively, or delimited
+     * regular expressions such as `/^exface\.Core\./`. Regex flags control case
+     * sensitivity. An omitted or empty array allows any object accessible to the
+     * current user. Related attributes remain subject to normal DataSheet permissions.
+     * 
+     * @uxon-property allowed_objects
+     * @uxon-type array
+     * @uxon-default []
+     * @uxon-template ["exface.Core.PAGE", "/^exface\\.Core\\./"]
+     * 
+     * @param UxonObject $patterns
+     * @return DataSheetReadTool
+     */
+    protected function setAllowedObjects(UxonObject $patterns): DataSheetReadTool
+    {
+        $validated = [];
+        foreach ($patterns as $pattern) {
+            if (! is_string($pattern) || trim($pattern) === '') {
+                throw new UnexpectedValueException('allowed_objects entries must be non-empty strings.');
+            }
+            $pattern = trim($pattern);
+            if (RegularExpressionDataType::isRegex($pattern) && @preg_match($pattern, '') === false) {
+                throw new UnexpectedValueException('Invalid regular expression in allowed_objects: ' . $pattern);
+            }
+            $validated[] = $pattern;
+        }
+        $this->allowedObjects = array_values(array_unique($validated));
+        return $this;
+    }
+
+    /**
+     * Rejects a resolved main object alias that does not match the configured allow-list.
+     * 
+     * @param string $objectAlias
+     * @param TaskInterface $prompt
+     * @return void
+     */
+    protected function checkObjectAllowed(string $objectAlias, TaskInterface $prompt): void
+    {
+        if ($this->allowedObjects === []) {
+            return;
+        }
+        foreach ($this->allowedObjects as $pattern) {
+            if (RegularExpressionDataType::isRegex($pattern)) {
+                $match = preg_match($pattern, $objectAlias);
+                if ($match === false) {
+                    throw new AiToolRuntimeError($this, $prompt, 'Failed to match allowed_objects pattern: ' . preg_last_error_msg());
+                }
+                if ($match === 1) {
+                    return;
+                }
+            } elseif (strcasecmp($objectAlias, $pattern) === 0) {
+                return;
+            }
+        }
+        throw new AiToolRuntimeError($this, $prompt, 'Object "' . $objectAlias . '" is not in allowed_objects.');
+    }
 
     /**
      * @uxon-property output_mode
@@ -241,6 +308,8 @@ class DataSheetReadTool extends AbstractAiTool
         } catch (\Throwable $e) {
             throw new AiToolRuntimeError($this, $prompt, 'Invalid data_sheet UXON: ' . $e->getMessage(), null, $e);
         }
+
+        $this->checkObjectAllowed($dataSheet->getMetaObject()->getAliasWithNamespace(), $prompt);
 
         if ($dataSheet->getColumns()->isEmpty()) {
             foreach ($dataSheet->getMetaObject()->getAttributes()->getReadable() as $attr) {
@@ -583,12 +652,17 @@ MD;
      */
     public function getRules(): ?string
     {
-        return implode("\n", [
+        $rules = [
             '- Verify object and attribute aliases against the object metadata before querying; never guess aliases.',
             '- `columns[].expression` and every filter condition\'s `expression`, including nested filter groups, MUST be valid attribute aliases for `object_alias`, including valid relation paths. Do not use display labels or raw SQL.',
             '- Choose filter comparators from the enum in the argument schema. For strings, `=` means case-insensitive contains and `==` means exact equality; `[` means IN, not contains. Supply condition values as strings.',
             '- Read only the columns and rows needed. The default row limit is ' . self::DEFAULT_LIMIT . '; explicit limits above ' . self::MAX_LIMIT . ' are capped at ' . self::MAX_LIMIT . '.'
-        ]);
+        ];
+        if ($this->allowedObjects !== []) {
+            $rules[] = '- Read only main objects whose fully qualified alias matches allowed_objects: '
+                . implode(', ', $this->allowedObjects) . '. Plain aliases are case-insensitive; regex flags control case sensitivity.';
+        }
+        return implode("\n", $rules);
     }
 
     /**

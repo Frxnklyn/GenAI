@@ -401,13 +401,16 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 **Ergebnis und Grenzen.** Das Ergebnis enthält standardmäßig eine Markdown-Tabelle; die weiteren Ausgabemodi sind unten beschrieben. Es gelten die üblichen ExFace-Objektberechtigungen und DataSheet-Lesebeschränkungen. Ungültige Objektaliasse, Ausdrücke oder Filter führen zu Fehlern.
 
-**Konfiguration.** Das Tool stellt drei UXON-Eigenschaften zur Steuerung von Format und Kontext bereit:
+**Konfiguration.** Das Tool stellt UXON-Eigenschaften zur Steuerung von Objektzugriff, Format und Kontext bereit:
 
 | UXON-Eigenschaft | Typ | Standard | Beschreibung |
 | --- | --- | --- | --- |
+| `allowed_objects` | array | `[]` | Beschränkt das Hauptobjekt der Abfrage auf vollqualifizierte Aliasse (ohne Beachtung der Groß-/Kleinschreibung) oder reguläre Ausdrücke mit Begrenzungszeichen, z. B. `["exface.Core.PAGE", "/^exface\\.Core\\./"]`. Regex-Flags steuern die Groß-/Kleinschreibung. Ohne Angabe oder bei leerem Array sind alle für den aktuellen Benutzer zugänglichen Objekte erlaubt. Ungültige oder leere Einträge erzeugen Konfigurationsfehler. |
 | `output_mode` | enum | `markdown_table` | Einer von `markdown_table`, `markdown` oder `json`. |
 | `header_level` | integer | `2` | Markdown-Überschriftenebene für die Abschnittsüberschriften, zulässiger Bereich 1-6. Ungültige Werte erzeugen eine Warnung und fallen auf `2` zurück. |
 | `include_object_description` | boolean | `true` bei `markdown_table`, sonst `false` | Fügt nach den Daten einen kurzen Objektbeschreibungsblock hinzu, sofern verfügbar. |
+
+Die Liste wird vor dem Lesen gegen den Alias des aufgelösten Hauptobjekts geprüft, auch bei einem vorbereiteten DataSheet oder einer Objekt-UID. Sie beschränkt keine verbundenen Objekte in Attribut-Relationspfaden; die normalen DataSheet-Berechtigungen gelten weiterhin. Konfigurierte Muster werden in den Laufzeitregeln aufgeführt.
 
 **Ausgabemodi.** Das Tool unterstützt drei Renderings: `markdown_table` (Standard), `markdown` und `json`. `markdown_table` eignet sich am besten für Mehrzeilergebnisse. `markdown` wechselt auf eine Datensatz-für-Datensatz-Zusammenfassung für leere, einzeilige oder breite Ergebnisse, wenn eine kompakte Tabelle keine klare Darstellung mehr ist.
 
