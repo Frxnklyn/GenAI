@@ -21,10 +21,13 @@ use exface\Core\Interfaces\DataTypes\DataTypeInterface;
 use exface\Core\Interfaces\WorkbenchInterface;
 
 /**
- * This AI tool allows an LLM to read data from any metaobject using DataSheets.
+ * This AI tool allows an LLM to read data from any metaobject accessible to the current user using DataSheets.
  * 
  * The tool supports columns, filters (with nested condition groups), sorters, aggregators,
- * pagination via limit/offset. The data is returned as a JSON array of rows.
+ * pagination via limit/offset. Results use a Markdown table by default; configure
+ * `output_mode` to select Markdown or JSON instead.
+ * Runtime rules require verified attribute aliases for columns and filters. Allowed
+ * filter comparators are listed in the argument schema.
  * 
  * ## Example tool
  * 
@@ -34,13 +37,7 @@ use exface\Core\Interfaces\WorkbenchInterface;
  *      "tools": {
  *          "read_data": {
  *              "alias": "axenox.GenAI.DataSheetReadTool",
- *              "description": "Read data from a business object",
- *              "arguments": [
- *                  {
- *                      "name": "DataSheet",
- *                      "description": "UXON model of an empty data sheet"
- *                  }
- *              ]
+ *              "description": "Read data from a business object"
  *          }
  *      }
  *  }
@@ -49,12 +46,17 @@ use exface\Core\Interfaces\WorkbenchInterface;
  * 
  * ### Example tool call
  * 
- *  ```
- *   read_data('{
+ * Pass the following arguments to `read_data` as a JSON object, not a JSON-encoded
+ * string. All DataSheet properties shown below are required by the tool schema;
+ * use `null` for unused nullable query options and `0` for the initial row offset.
+ * 
+ * ```json
+ * {
+ *   "data_sheet": {
  *       "object_alias": "exface.Core.WIDGET_SETUP",
  *       "columns": [
- *           {"name": "NAME", "attribute_alias": "NAME"},
- *           {"name": "VISIBILITY", "attribute_alias": "VISIBILITY"}
+ *           {"expression": "NAME"},
+ *           {"expression": "VISIBILITY"}
  *       ],
  *       "filters": {
  *           "operator": "AND",
@@ -64,60 +66,51 @@ use exface\Core\Interfaces\WorkbenchInterface;
  *                   "comparator": "==",
  *                   "value": "0x11ef9d7a355bec329d7a005056bef75d"
  *               }
- *           ]
+ *           ],
+ *           "nested_groups": []
  *       },
- *       "rows_limit": null,
+ *       "sorters": null,
+ *       "aggregators": null,
+ *       "rows_limit": 25,
  *       "rows_offset": 0
- *   }')
+ *   }
+ * }
  * 
- *  ```
+ * ```
  * 
  * ### Example result
  * 
- * ```json
- *  {
- *      "object_alias": "exface.Core.WIDGET_SETUP",
- *      "columns": [
- *          {"name": "NAME", "attribute_alias": "NAME"},
- *          {"name": "VISIBILITY", "attribute_alias": "VISIBILITY"}
- *      ],
- *      "rows": [
- *          {
- *              "NAME": "Andrejs Share-Test",
- *              "VISIBILITY": "PRIVATE"
- *          }, {
- *              "NAME": "Andrejs Share-Test",
- *              "VISIBILITY": "PRIVATE"
- *          }
- *      ],
- *      "totals_rows": [],
- *      "filters": {
- *          "operator": "AND",
- *          "conditions": [
- *              {
- *                  "expression": "PAGE",
- *                  "comparator": "==",
- *                  "value": "0x11ef9d7a355bec329d7a005056bef75d"
- *              }
- *          ]
- *      },
- *      "rows_limit": null,
- *      "rows_offset": 0
- *  }
+ * The default result includes an introductory sentence, the data table and an
+ * object description. Example data table excerpt:
+ * 
+ * ```markdown
+ * ## Data
+ * 
+ * | NAME | VISIBILITY |
+ * | --- | --- |
+ * | Example setup | PRIVATE |
  * 
  * ```
+ * 
+ * ## Handling optional properties
+ * 
+ * Strict tool schemas require every property to be present. Use `null` for unused
+ * `filters`, `sorters`, `aggregators` and `rows_limit`. The tool removes
+ * these null properties before creating the DataSheet, just as if they were omitted.
+ * The default row limit remains 100; a null limit does not mean unlimited.
+ * `rows_offset` is a non-negative integer, defaults to `0` and does not accept `null`.
  * 
  * ## Filters
  * 
  * Filters use the ConditionGroup UXON format, which supports nested condition groups
  * for complex filtering logic:
  * 
- * ```
+ * ```json
  *  {
  *      "operator": "AND",
  *      "conditions": [
- *          {"expression": "NAME", "comparator": "[", "value": "test"},
- *          {"expression": "ACTIVE", "comparator": "==", "value": true}
+ *          {"expression": "NAME", "comparator": "=", "value": "test"},
+ *          {"expression": "ACTIVE", "comparator": "==", "value": "1"}
  *      ],
  *      "nested_groups": [
  *          {
@@ -131,82 +124,6 @@ use exface\Core\Interfaces\WorkbenchInterface;
  *  }
  * 
  * ```
- *
- *  ### Scalar (single value) comparators
- *
- *  - `=` - universal comparator similar to SQL's `LIKE` with % on both sides. Can compare different
- *  data types. If the left value is a string, becomes TRUE if it contains the right value. Case
- *  insensitive for strings
- *  - `!=` - yields TRUE if `IS` would result in FALSE
- *  - `==` - compares two single values of the same type. Case-sensitive for stings. Normalizes the
- *  values before comparison though, so the date `-1 == 21.09.2020` will yield TRUE on the 22.09.2020.
- *  - `!==` - the inverse of `EQUALS`
- *  - `<` - yields TRUE if the left value is less than the right one. Both values must be of
- *  comparable types: e.g. numbers or dates.
- *  - `<=` - yields TRUE if the left value is less than or equal to the right one.
- *  Both values must be of comparable types: e.g. numbers or dates.
- *  - `>` - yields TRUE if the left value is greater than the right one. Both values must be of
- *  comparable types: e.g. numbers or dates.
- *  - `>=` - yields TRUE if the left value is greater than or equal to the right one.
- *  Both values must be of comparable types: e.g. numbers or dates.
- *
- *  ### List comparators
- *
- *  #### Comparing a scalar value to a list (IN, NOT IN)
- *
- *  - `[` - IN-comparator - compares a value with each item in a list via EQUALS. Becomes true if the left
- *  value equals at least on of the values in the list within the right value. The list on the
- *  right side must consist of numbers or strings separated by commas or the attribute's value
- *  list delimiter if filtering over an attribute. The right side can also be another type of
- *  expression (e.g. a formula or widget link), that yields such a list.
- *  - `![` - the inverse von `[` . Becomes true if the left value equals none of the values in the
- *  list within the right value. The list on the right side must consist of numbers or strings separated
- *  by commas or the attribute's value list delimiter if filtering over an attribute. The right side can
- *  also be another type of expression (e.g. a formula or widget link), that yields such a list.
- *
- *  Additionally, you can also use the **EACH** and **ANY** comparators below if with a scalar value on one side.
- *
- *  #### Comparing two lists
- *
- *  - `][` - intersection - compares two lists with each other. Becomes TRUE when there is at least
- *  one element, that is present in both lists.
- *  - `!][` - the inverse of `][`. Becomes TRUE if no element is part of both lists.
- *  - `[[` - subset - compares two lists with each other. Becomes true when all elements of the left list
- *  are in the right list too
- *  - `![[` - the inverse of `][`. Becomes true when at least one element of the left list is NOT in
- *  the right list.
- *
- *  #### EACH comparators
- *
- *  The following comparators yield TRUE if **EACH** of the values of the left list yields TRUE
- *  when compared to at least one value of the right list using the respective scalar comparator.
- *
- *  - `[=` - each value left is at least one value on the right
- *  - `[!=` - at least one value on the left does not match any value on the right
- *  - `[==` - each value left equals at least one value on the right exactly
- *  - `[!==` - at least one value on the left does not exactly equal any value on the right
- *  - `[<` - each value left is less than any value on the right
- *  - `[<=` - each value left is less than or equals any value on the right
- *  - `[>` - each value left is greater than any value on the right
- *  - `[>=` - each value left is greater than or equals value on the right
- *
- *  #### ANY comparators
- *
- *  Similarly, the following comparators will yield TRUE if **ANY** of the values of the left list yields TRUE
- *  when compared to at least one value of the right list using the respective scalar comparator.
- *
- *  - `]=` - at least one value left is at least one value on the right
- *  - `]!=` - none of the left values match any value on the right
- *  - `]==` - at least one value left equals at least one value on the right exactly
- *  - `]!==` - none of the left values equals exactly any value on the right
- *  - `]<` - at least one value left is less than any value on the right
- *  - `]<=` - at least one value left is less than or equals any value on the right
- *  - `]>` - at least one value left is greater than any value on the right
- *  - `]>=` - at least one value left is greater than or equals value on the right
- *
- *   ### Range comparators
- *
- *   - `..` - range between two values - e.g. `1 .. 5`
  * 
  * @author Andrej Kabachnik
  */
@@ -220,6 +137,13 @@ class DataSheetReadTool extends AbstractAiTool
     
     private const DEFAULT_LIMIT = 100;
     private const MAX_LIMIT = 1000;
+
+    private const NULLABLE_DATA_SHEET_PROPERTIES = [
+        'filters',
+        'sorters',
+        'aggregators',
+        'rows_limit'
+    ];
     
     private $outputMode = self::OUTPUT_MARKDOWN_TABLE;
     private $headerLevel = 2;
@@ -312,6 +236,7 @@ class DataSheetReadTool extends AbstractAiTool
         }
 
         try {
+            $dataSheetArg = self::normalizeDataSheetInput($dataSheetArg);
             $dataSheet = DataSheetFactory::createFromAnything($this->getWorkbench(), $dataSheetArg);
         } catch (\Throwable $e) {
             throw new AiToolRuntimeError($this, $prompt, 'Invalid data_sheet UXON: ' . $e->getMessage(), null, $e);
@@ -371,6 +296,27 @@ class DataSheetReadTool extends AbstractAiTool
         return $result;
     }
     
+    /**
+     * Treats null optional query properties as omitted while preserving prepared DataSheets.
+     *
+     * @param mixed $input
+     * @return DataSheetInterface|UxonObject
+     */
+    private static function normalizeDataSheetInput(mixed $input) : DataSheetInterface|UxonObject
+    {
+        if ($input instanceof DataSheetInterface) {
+            return $input;
+        }
+
+        $uxon = UxonObject::fromAnything($input);
+        foreach (self::NULLABLE_DATA_SHEET_PROPERTIES as $property) {
+            if ($uxon->getProperty($property) === null) {
+                $uxon->unsetProperty($property);
+            }
+        }
+        return $uxon;
+    }
+
     /**
      * Render the current data sheet in the configured output mode and return the final
      * tool output string.
@@ -632,6 +578,20 @@ MD;
     }
 
     /**
+     * {@inheritDoc}
+     * @see \axenox\GenAI\Interfaces\AiToolInterface::getRules()
+     */
+    public function getRules(): ?string
+    {
+        return implode("\n", [
+            '- Verify object and attribute aliases against the object metadata before querying; never guess aliases.',
+            '- `columns[].expression` and every filter condition\'s `expression`, including nested filter groups, MUST be valid attribute aliases for `object_alias`, including valid relation paths. Do not use display labels or raw SQL.',
+            '- Choose filter comparators from the enum in the argument schema. For strings, `=` means case-insensitive contains and `==` means exact equality; `[` means IN, not contains. Supply condition values as strings.',
+            '- Read only the columns and rows needed. The default row limit is ' . self::DEFAULT_LIMIT . '; explicit limits above ' . self::MAX_LIMIT . ' are capped at ' . self::MAX_LIMIT . '.'
+        ]);
+    }
+
+    /**
      * Returns the JSON schema definitions for complex arguments.
      * 
      * @return array<array-key,mixed> Associative array of argument name => JSON schema
@@ -675,19 +635,21 @@ MD;
                 ],
                 'aggregators' => JsonSchemaDataType::buildSchemaForDataSheetAggregators(),
                 'rows_limit' => [
+                    'type' => 'integer',
                     'description' => 'Maximum number of rows to return',
-                    'anyOf' => [
-                        ['type' => 'integer'],
-                        ['type' => 'null']
-                    ]
                 ],
                 'rows_offset' => [
                     'type' => 'integer',
-                    'description' => 'Number of rows to skip (for pagination)',
+                    'description' => 'Number of rows to skip (for pagination). Defaults to 0.',
                     'minimum' => 0
                 ]
             ]
         ];
+        foreach (self::NULLABLE_DATA_SHEET_PROPERTIES as $property) {
+            $schema['properties'][$property] = [
+                'anyOf' => [$schema['properties'][$property], ['type' => 'null']]
+            ];
+        }
         if ($requireAllProperties) {
             $schema['required'] = array_keys($schema['properties']);
         }
@@ -706,9 +668,9 @@ MD;
         return [
             (new ServiceParameter($self))
                 ->setName(self::ARG_DATA_SHEET)
-                ->setDescription('UXON model of the DataSheet to read. Include object_alias and optional columns, filters, sorters, aggregators, rows_limit and rows_offset.')
+                ->setDescription('DataSheet UXON object to read. Include object_alias, columns, filters, sorters, aggregators, rows_limit and rows_offset. Use null for unused nullable query options and 0 for the initial rows_offset.')
                 ->setRequired(true)
-                ->setExample('{"object_alias":"exface.Core.PAGE","columns":[{"attribute_alias":"NAME"}],"rows_limit":50,"rows_offset":0}')
+                ->setExample('{"object_alias":"exface.Core.PAGE","columns":[{"expression":"NAME"}],"filters":null,"sorters":null,"aggregators":null,"rows_limit":50,"rows_offset":0}')
                 ->setCustomProperties(new UxonObject(['json_schema' => json_encode($schemas[self::ARG_DATA_SHEET])]))
         ];
     }
