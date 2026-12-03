@@ -14,19 +14,17 @@ Tests that need installed application models, authentication, data access, or th
 lifecycle are integration tests instead. Shared conversation and adapter tests live under
 `Tests/PHPUnit/Unit/Conversation/` and `Tests/PHPUnit/Unit/Common/ApiAdapters/`.
 
-From a standalone GenAI checkout, run:
+From the GenAI package directory, run:
 
 ```shell
-composer test:unit
+phpunit --configuration phpunit.xml.dist --testsuite unit
 ```
 
-When developing GenAI inside an ExFace installation, run the root PHPUnit binary:
+Inside an ExFace installation, put the host's `vendor/bin` on `PATH`, or invoke its verified
+PHPUnit launcher directly with the same arguments. `Tests/PHPUnit/bootstrap.php` supports
+both standalone and installed execution.
 
-```shell
-vendor/bin/phpunit -c vendor/axenox/genai/phpunit.xml.dist --testsuite unit
-```
-
-See the [unit test contributor guide](../../Tests/Unit/Readme.md) for test placement and conventions.
+See the [unit test contributor guide](../../Tests/PHPUnit/Unit/Readme.md) for test placement and conventions.
 
 ## Testing tools without an LLM
 

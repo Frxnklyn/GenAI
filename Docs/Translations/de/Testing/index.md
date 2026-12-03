@@ -15,20 +15,17 @@ Datenzugriff oder vollständigem Workbench-Lebenszyklus sind Integrationstests. 
 Konversationen und Adapter liegen unter `Tests/PHPUnit/Unit/Conversation/` und
 `Tests/PHPUnit/Unit/Common/ApiAdapters/`.
 
-In einem eigenständigen GenAI-Checkout werden sie so ausgeführt:
+Im GenAI-Paketverzeichnis werden sie so ausgeführt:
 
 ```shell
-composer test:unit
+phpunit --configuration phpunit.xml.dist --testsuite unit
 ```
 
-Bei der Entwicklung von GenAI innerhalb einer ExFace-Installation wird das PHPUnit-Binary der
-Installation verwendet:
+Innerhalb einer ExFace-Installation muss `vendor/bin` der Installation auf `PATH` liegen.
+Alternativ wird der verifizierte PHPUnit-Launcher direkt mit denselben Argumenten aufgerufen.
+`Tests/PHPUnit/bootstrap.php` unterstuetzt eigenstaendige und installierte Ausfuehrung.
 
-```shell
-vendor/bin/phpunit -c vendor/axenox/genai/phpunit.xml.dist --testsuite unit
-```
-
-Konventionen und Ablageorte beschreibt der [Leitfaden für Unit-Tests](../../../../Tests/Unit/Readme.md).
+Konventionen und Ablageorte beschreibt der [Leitfaden für Unit-Tests](../../../../Tests/PHPUnit/Unit/Readme.md).
 
 ## Tools ohne LLM testen
 
