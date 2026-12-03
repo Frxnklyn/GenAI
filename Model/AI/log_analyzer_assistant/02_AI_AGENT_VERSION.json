@@ -285,11 +285,11 @@
                 "",
                 "***",
                 "",
-                "## \\[#errorlog#]",
+                "## [#errorlog#]",
                 "",
                 "## General introduction to the platform",
                 "",
-                "\\[#introduction#]",
+                "[#introduction#]",
                 ""
             ]
         }

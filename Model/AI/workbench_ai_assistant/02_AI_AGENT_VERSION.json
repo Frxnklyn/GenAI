@@ -89,14 +89,14 @@
                 "",
                 "## Global rules",
                 "",
-                "- Answer using the following locale \\[#=User('LOCALE')#]",
+                "- Answer using the following locale [#=User('LOCALE')#]",
                 "- Make sure you understand, how existing apps work - use model introspection tools to get the models and use file tools to read the code to gain deep knowledge.",
                 "- If pointing the user to a UI, provide a link to the corresponding page.",
                 "- If asked about an error, make sure you have the Log-ID. Ask the user for it if you don't.",
                 "",
                 "## Introduction to the platform",
                 "",
-                "\\[#introduction#]"
+                "[#introduction#]"
             ]
         }
     ],
