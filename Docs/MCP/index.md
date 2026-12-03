@@ -11,7 +11,6 @@ and output (stdio). You do not need a separate web server for MCP.
 - [Using CLI MCP servers](Using_CLI_MCP_servers.md) — configure an endpoint in Power UI, add it to
   VS Code or PhpStorm, and configure trust and approvals.
 - [Testing MCP servers](Testing_MCP_Servers.md) — inspect endpoints and run automated checks.
-- [MCP Inspector facade](MCP_Inspector_facade.md) — start and open Inspector through Power UI.
 - [MCP conversation logging](MCP_conversation_logging.md) — configure grouping and understand
   what the conversation monitor records.
 <!-- END SubPageList -->
