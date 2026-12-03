@@ -12,6 +12,8 @@ Diese Seite dokumentiert alle derzeit von `axenox.GenAI` bereitgestellten Concep
 
 Ein Concept wird unter `concepts` in `CONFIG_UXON` konfiguriert. Der Objektschlüssel ist der Platzhaltername und sollte den Inhalt beschreiben, beispielsweise `platform_docs` oder `database_schema`. Fügen Sie diesen Schlüssel an genau der Stelle in `INSTRUCTIONS` als `[#placeholder_name#]` ein, an der der gerenderte Inhalt erscheinen soll.
 
+Ein guter Platzhaltername verdeutlicht, warum der Abschnitt vorhanden ist. Mehrdeutige Namen können Kontext offenlegen, ohne ihn nutzbar zu machen. Dieselbe Konfiguration gilt für Concepts innerhalb der Instructions eines Skills.
+
 ```json
 {
   "concepts": {
@@ -32,6 +34,42 @@ Ein Concept wird unter `concepts` in `CONFIG_UXON` konfiguriert. Der Objektschl�
 ```
 
 Die Concept-Ausgabe wird beim Rendern des Prompts erzeugt und für diese Concept-Instanz zwischengespeichert. Platzieren Sie den Platzhalter unter einer aussagekräftigen Überschrift, damit das Modell versteht, warum der erzeugte Inhalt vorhanden ist. Einige Concepts können außerdem Tools vorschlagen, die der Agent bereitstellen sollte; `AppDocsConcept` fügt beispielsweise ein Tool zum Abrufen der verlinkten Detaildokumentation hinzu.
+
+## Verschachtelte Skills
+
+Direkt einer Agent-Version zugeordnete Skills werden automatisch nach den Agent-Instructions angehängt und benötigen keine Platzhalter. In einem anderen Skill verschachtelte Skills können dagegen gezielt innerhalb der Instructions des übergeordneten Skills platziert werden.
+
+Konfigurieren Sie einen verschachtelten Skill unter `skills` im `CONFIG_UXON` des übergeordneten Skills:
+
+```json
+{
+  "skills": {
+    "lookup": {
+      "alias": "my.App.lookup"
+    }
+  }
+}
+```
+
+Die Tools aus `my.App.lookup` werden automatisch in den übergeordneten Skill übernommen. Um auch seine Instructions einzubinden, fügen Sie den lokalen Namen `lookup` wie ein Concept ein:
+
+```markdown
+Verwende die folgenden Anweisungen für die Suche:
+
+[#lookup#]
+```
+
+Der eingebundene Skill bereitet seine eigenen Concepts und verschachtelten Skills vor, bevor seine Instructions eingefügt werden. Fehlt der Platzhalter, werden seine Tools trotzdem übernommen, seine Instructions jedoch nicht eingefügt. Zuordnung und Kollisionsregeln für Tool-Namen beschreibt die [Skill-Referenz](../Skills/index.md).
+
+## Kontext- und Zeilenplatzhalter
+
+Die Concept-Konfiguration kann vom Prompt-Kontext abhängen. Beispielsweise liest `[#~input:UID#]` den Wert `UID` aus der ersten Prompt-Eingabezeile und kann damit einen DataSheet-Filter befüllen. Der Aufrufer löst diesen Kontextwert vor der Konstruktion des Concepts auf.
+
+Verschachtelte Vorlagen werden später vom Concept selbst gerendert. Beispielsweise löst `DataPrintoutConcept` den Platzhalter `[#~data:NAME#]` für jede gelesene Datenzeile einzeln auf. Dieser Zeilenplatzhalter muss beim ersten Rendern der Konfiguration unverändert bleiben.
+
+`GenericAssistant` und `GenericSkill` verwenden eine Kopie ihres Konfigurationsrenderers mit `setIgnoreUnknownPlaceholders(true)`. Kontextplatzhalter werden aufgelöst; unbekannte Platzhalter bleiben für den eigenen Render-Schritt des Concepts unverändert. Dies nutzt denselben Core-Mechanismus wie `DataSheetPlaceholder` und `DataColumnArrayPlaceholders`; eine separate API zur Deklaration von Platzhaltern ist nicht erforderlich.
+
+Nur der Zwischenschritt für die Konfiguration erhält unbekannte Platzhalter. Das abschließende Rendern von Prompt und Zeilen bleibt strikt; Fehler registrierter Kontextresolver werden weiterhin weitergegeben. Andere Aufrufer müssen Kontextplatzhalter in Filtern selbst vor der Konstruktion des Concepts auflösen. `DataPrintoutConcept` weist nicht aufgelöste Aufruferplatzhalter in seiner `data_sheet`-Konfiguration zurück.
 
 ## `AppDocsConcept`
 
@@ -82,6 +120,51 @@ Die Concept-Ausgabe wird beim Rendern des Prompts erzeugt und für diese Concept
 **Verwendung.** Weisen Sie den Alias einem Concept-Platzhalter in den Anweisungen des Agenten zu. Zusätzliche Einstellungen sind nicht erforderlich.
 
 **Ergebnis und Grenzen.** Die Markdown-Liste ist nach Alias sortiert und zeigt Name, Alias, den Pfad relativ zum Vendor-Verzeichnis und, falls vorhanden, die Beschreibung jeder App. Sie enthält Links zu `Docs/index.md` und `.github/copilot-instructions.md`, sofern die Dateien vorhanden sind. Eine konfigurierte Einführung (`DOCS_INTRO`) wird ebenfalls verlinkt. Das Concept liest die verlinkten Dateien nicht und fügt keine Tools hinzu.
+
+## `DataPrintoutConcept`
+
+**Alias:** `axenox.GenAI.DataPrintoutConcept` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CDataPrintoutConcept)
+
+**Zweck.** Liest ein konfiguriertes DataSheet und fuegt fuer jede gelesene Zeile eine Text- oder Markdown-Vorlage ein.
+
+**Geeignet, wenn.** Eine kleine, gefilterte Auswahl aktueller Geschaeftsdaten bereits vor der Antwort des Modells in den Instructions stehen muss.
+
+**Nicht geeignet, wenn.** Die Datenmenge gross ist oder nur gelegentlich gebraucht wird. Stellen Sie stattdessen ein Tool zum Lesen der Daten bereit.
+
+| UXON-Eigenschaft | Beschreibung |
+| --- | --- |
+| `data_sheet` | Erforderliche DataSheet-Definition mit Objekt, Spalten, Filtern und optional Sortierung/Paginierung. |
+| `template` | Erforderliche Zeilenvorlage; `[#~data:ATTRIBUTE_ALIAS#]` fuegt einen formatierten Spaltenwert ein. |
+
+```json
+{
+  "instructions": "Aktueller Webservice:\n\n[#current_webservice#]",
+  "concepts": {
+    "current_webservice": {
+      "alias": "axenox.GenAI.DataPrintoutConcept",
+      "data_sheet": {
+        "object_alias": "axenox.ETL.webservice",
+        "columns": [
+          {"attribute_alias": "NAME"},
+          {"attribute_alias": "DESCRIPTION"}
+        ],
+        "filters": {
+          "operator": "AND",
+          "conditions": [
+            {"expression": "UID", "comparator": "==", "value": "[#~input:UID#]"}
+          ]
+        },
+        "rows_limit": 1
+      },
+      "template": "## [#~data:NAME#]\n\n[#~data:DESCRIPTION#]"
+    }
+  }
+}
+```
+
+**Verwendung.** Fuehren Sie alle Vorlagenspalten in `data_sheet.columns` auf und begrenzen Sie das Ergebnis durch Filter und gegebenenfalls `rows_limit`. Der Aufrufer loest Kontextplatzhalter wie `[#~input:UID#]` vor dem Erstellen des Concepts auf. `GenericAssistant` und `GenericSkill` erhalten dabei die `~data:`-Platzhalter des Concepts.
+
+**Ergebnis und Grenzen.** Zeilen behalten die Reihenfolge des Sheets bei und werden durch eine Leerzeile getrennt. Ohne Treffer ist die Ausgabe leer. Werte werden nach ihrem Datentyp formatiert, jedoch nicht fuer Markdown maskiert. Das Concept fuegt keine Tools hinzu. Fehlende Pflichtkonfiguration, nicht aufgeloeste Aufruferplatzhalter innerhalb von `data_sheet`, nicht aufgeloeste Zeilenvorlagen-Platzhalter und Lesefehler fuehren zu Exceptions.
 
 ## `MarkdownFilesConcept`
 
@@ -227,6 +310,7 @@ durch einen Standardwert ersetzt.
 | Einen kleinen Abschnitt der App-Dokumentation einbeziehen | `AppDocsConcept` |
 | Ordner zum Suchen oder Ablegen von Prototypklassen finden | `AppFolderConcept` |
 | Installierte Apps auflisten und ihre Dokumentation finden | `AppsInstalledConcept` |
+| Ausgewaehlte Datenzeilen mit einer Textvorlage ausgeben | `DataPrintoutConcept` |
 | Gepflegte Markdown-Anweisungsdateien einbeziehen | `MarkdownFilesConcept` |
 | Ausgewählte Metaobjekte als Schema beschreiben | `MetamodelDbmlConcept` |
 | Ausschließlich SQL-basierte Tabellenobjekte beschreiben | `SqlDbmlConcept` |

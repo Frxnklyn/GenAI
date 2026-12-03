@@ -222,36 +222,11 @@ Die Eigenschaftsnamen im UXON entsprechen den konfigurierbaren Eigenschaften des
 
 ## Anweisungen und Concepts
 
-Concepts sind Platzhalter, die Teile des System-Prompts dynamisch erzeugen. Sie werden im UXON unter `concepts` gepflegt. Der Schlüssel ist der in den Anweisungen verwendete Platzhaltername.
-
-Beispiel:
-
-```json
-{
-  "concepts": {
-    "introduction": {
-      "alias": "axenox.GenAI.AppDocsConcept",
-      "depth": 0,
-      "app_alias": "exface.Core",
-      "starting_page": "Getting_started/introduction.md"
-    }
-  }
-}
-```
-
-Das Concept kann anschließend in die Anweisungen eingebunden werden:
-
-```md
-## Introduction to the platform
-
-[#introduction#]
-```
-
-Zur Laufzeit rendert der Agent zunächst die Concepts und ersetzt die Platzhalter im Prompt. Concepts eignen sich für Kontext, der aus Daten, Dokumentation, dem Metamodell oder Tool-Ausgaben erzeugt wird. Einige Concepts können außerdem eigene Tool-Modelle bereitstellen; beim Rendern werden diese der Tool-Konfiguration des Agenten hinzugefügt.
+Concepts erzeugen Teile des System-Prompts aus Daten, Dokumentation, dem Metamodell oder Tool-Ausgaben. Einige Concepts stellen dem Agenten außerdem Tools bereit. Konfiguration, Platzhalter und Beispiele beschreibt die [Concepts-Dokumentation](../Concepts/index.md).
 
 ## Skills konfigurieren
 
-Skills sind wiederverwendbare, nicht versionierte Konfigurationen, die in der Skill-Liste einer Agent-Version zugeordnet werden. Ihre Instructions werden nach den Agent-Instructions an den System-Prompt angehängt und ihre Tools automatisch bereitgestellt. Konfiguration, Platzhalter für verschachtelte Skills und Kollisionsregeln sind in der [Skill-Referenz](../Skills/index.md) beschrieben.
+Skills sind wiederverwendbare, nicht versionierte Konfigurationen, die in der Skill-Liste einer Agent-Version zugeordnet werden. Ihre Instructions werden nach den Agent-Instructions an den System-Prompt angehängt und ihre Tools automatisch bereitgestellt. Konfiguration und Kollisionsregeln sind in der [Skill-Referenz](../Skills/index.md) beschrieben.
 
 ## Tools konfigurieren
 

@@ -14,7 +14,7 @@ Mehr Tiefe ist nicht automatisch besser. Eine kleine, gut verlinkte Startseite k
 
 Gute Concepts stellen Informationen bereit, die der Agent fast immer benötigt, ohne dass Benutzer sie angeben müssen. Dazu gehören stabile Hintergrundinformationen, relevante Regeln, bestehende Strukturen oder aktueller Kontext aus der Benutzeroberfläche.
 
-Ein guter Platzhaltername verdeutlicht, warum der Abschnitt vorhanden ist. Mehrdeutige Namen können Kontext offenlegen, ohne ihn nutzbar zu machen.
+Konfigurationshinweise und Beispiele finden Sie in der [Concepts-Dokumentation](../Concepts/index.md).
 
 ## Dokumentation zur Orientierung, Tools für Details
 

@@ -8,9 +8,9 @@ Skills werden in Power UI unter **Administration > AI > AI Skills** verwaltet. E
 
 ## Skill verwenden
 
-Skills werden in der Skill-Liste einer Agent-Version zugeordnet. Ihre Instructions werden nach den Agent-Instructions an den System-Prompt angehängt und ihre Tools automatisch bereitgestellt. In den Agent-Instructions werden keine Skill-Platzhalter benötigt.
+Skills werden in der Skill-Liste einer Agent-Version zugeordnet. Ihre Instructions werden nach den Agent-Instructions an den System-Prompt angehängt und ihre Tools automatisch bereitgestellt.
 
-Platzhalter werden weiterhin für Skills unterstützt, die in einem anderen Skill verschachtelt sind. Dadurch kann der übergeordnete Skill die verschachtelten Instructions gezielt platzieren und die verschachtelten Tools unabhängig davon übernehmen.
+Die Einbindung verschachtelter Skill-Instructions beschreibt der Abschnitt [Verschachtelte Skills in der Concepts-Dokumentation](../Concepts/index.md#verschachtelte-skills).
 
 ## Skill-Konfiguration
 
@@ -18,31 +18,11 @@ Ein Skill wird ähnlich wie ein normaler Agent konfiguriert: Die Instructions en
 
 Der Standardprototyp `GenericSkill` akzeptiert folgende optionale Eigenschaften in `CONFIG_UXON`:
 
-- `concepts`: benannte Concept-Konfigurationen für die Skill-Instructions.
-- `skills`: benannte verschachtelte Skills, deren gerenderte Instructions über lokale Platzhalter eingefügt werden können.
+- `concepts`: Platzhalter innerhalb der Skill-Instructions - siehe [Concepts-Dokumentation](../Concepts/index.md).
+- `skills`: benannte verschachtelte Skills.
 - `tools`: benannte Tool-Konfigurationen, die dem Agenten bereitgestellt werden.
 
-Concepts ergänzen einen Skill um Hintergrundinformationen. Verschachtelte Skills können weiterhin unter `skills` im eigenen `CONFIG_UXON` des Skills konfiguriert werden:
-
-```json
-{
-    "skills": {
-        "lookup": {
-            "alias": "my.App.lookup"
-        }
-    }
-}
-```
-
-Die Tools aus `my.App.lookup` werden automatisch in den aktuellen Skill übernommen. Um zusätzlich seine Instructions zu verwenden, wird der lokale Name `lookup` wie ein Concept in die Instructions des aktuellen Skills eingefügt:
-
-```markdown
-Verwende die folgenden Anweisungen für die Suche:
-
-[#lookup#]
-```
-
-Der eingebundene Skill bereitet zuerst seine eigenen Concepts und verschachtelten Skills auf, bevor seine Instructions eingefügt werden. Der aktuelle Skill kann die übernommenen Instructions und Tools danach genauso wie ein Agent verwenden. Fehlt der Platzhalter, werden die Tools trotzdem übernommen.
+Concepts sind generierte Teile der Skill-Instructions. Konfiguration und Beispiele für Concepts und verschachtelte Skill-Instructions sind in der [Concepts-Dokumentation](../Concepts/index.md) beschrieben.
 
 Tool-Namen sollten möglichst eindeutig sein. Kommt derselbe Name mehrfach vor, hat der später eingebundene Skill Vorrang. Ein direkt im aktuellen Skill konfiguriertes Tool hat Vorrang vor seinen eingebundenen Skills. Ein direkt am Agenten konfiguriertes Tool hat Vorrang vor allen Skill-Tools. Wenn dabei ein Tool ersetzt wird, wird eine Warnung in der Conversation gespeichert.
 

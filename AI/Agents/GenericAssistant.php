@@ -326,11 +326,13 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
 
 
     /**
+     * Initializes concepts after resolving contextual configuration placeholders.
      * 
-     * @return \axenox\GenAI\Interfaces\AiConceptInterface[]
+     * Unknown placeholders are preserved for nested templates owned by the concept.
      * 
      * @param AiPromptInterface $prompt
      * @param BracketHashStringTemplateRenderer|null $configRenderer
+     * @return void
      */
     protected function initConcepts(
         AiPromptInterface $prompt,
@@ -342,6 +344,8 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
         }
 
         $configRenderer = $configRenderer ?? $this->createPromptRenderer($prompt);
+        // Allow other placeholders - in case they are filled by the concept itself (e.g. DataPrintoutConcept)
+        $configRenderer->setIgnoreUnknownPlaceholders(true);
         $this->concepts = [];
         foreach ($this->conceptConfig as $placeholder => $uxon) {
             $json = $uxon->toJson();

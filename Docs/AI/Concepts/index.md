@@ -12,6 +12,8 @@ This page documents all concept prototypes currently provided by `axenox.GenAI` 
 
 A concept is configured below `concepts` in `CONFIG_UXON`. The object key is the placeholder name and should describe the content, for example `platform_docs` or `database_schema`. Insert that key into `INSTRUCTIONS` as `[#placeholder_name#]` at the exact position where the rendered content should appear.
 
+A good placeholder name indicates why the section exists. Ambiguous names may expose context without making it useful. The same configuration applies to concepts inside a skill's instructions.
+
 ```json
 {
   "concepts": {
@@ -32,6 +34,42 @@ A concept is configured below `concepts` in `CONFIG_UXON`. The object key is the
 ```
 
 Concept output is generated when the prompt is rendered and cached for that concept instance. Place the placeholder below a descriptive heading so the model understands why the generated content is present. Some concepts can also suggest tools that the agent should expose; `AppDocsConcept`, for example, adds a documentation retrieval tool for linked details.
+
+## Nested skills
+
+Skills assigned directly to an agent version are appended automatically after the agent instructions; they do not need placeholders. Skills nested inside another skill can instead be placed at a specific position in the parent skill's instructions.
+
+Configure a nested skill below `skills` in the parent skill's `CONFIG_UXON`:
+
+```json
+{
+  "skills": {
+    "lookup": {
+      "alias": "my.App.lookup"
+    }
+  }
+}
+```
+
+The tools of `my.App.lookup` are imported automatically into the parent skill. To also include its instructions, insert the local name `lookup` like a concept:
+
+```markdown
+Use the following lookup instructions:
+
+[#lookup#]
+```
+
+The included skill prepares its own concepts and nested skills before its instructions are inserted. If the placeholder is omitted, its tools are still imported, but its instructions are not inserted. See the [skill reference](../Skills/index.md) for assignment and tool-name collision rules.
+
+## Contextual and row placeholders
+
+Concept configuration can depend on the prompt context. For example, `[#~input:UID#]` reads `UID` from the first prompt input row and can supply a data-sheet filter. The caller resolves this contextual value before constructing the concept.
+
+Nested templates are rendered later by the concept itself. For example, `DataPrintoutConcept` resolves `[#~data:NAME#]` separately for each returned data row. This row placeholder must remain unchanged during the initial configuration pass.
+
+`GenericAssistant` and `GenericSkill` use a copy of their configuration renderer with `setIgnoreUnknownPlaceholders(true)`. Contextual placeholders are resolved, while unknown placeholders remain unchanged for the concept's own rendering pass. This uses the same Core mechanism as `DataSheetPlaceholder` and `DataColumnArrayPlaceholders`; concepts do not need a separate placeholder declaration API.
+
+Only the intermediate configuration pass is permissive. Final prompt and row rendering remain strict, and errors raised by a registered contextual resolver still propagate. Other callers must resolve contextual filter placeholders themselves before constructing the concept. `DataPrintoutConcept` rejects unresolved caller placeholders in its `data_sheet` configuration.
 
 ## `AppDocsConcept`
 
@@ -82,6 +120,51 @@ Concept output is generated when the prompt is rendered and cached for that conc
 **How to use.** Assign the alias to a concept placeholder in the agent instructions. No additional settings are required.
 
 **Result and limits.** The Markdown list is sorted by alias and includes each app's name, alias, vendor-relative path, and description if set. It links to `Docs/index.md` and `.github/copilot-instructions.md` only when the files exist. It also links to the configured introduction (`DOCS_INTRO`) if set. It does not read the linked files or add tools.
+
+## `DataPrintoutConcept`
+
+**Alias:** `axenox.GenAI.DataPrintoutConcept` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CConcepts%5CDataPrintoutConcept)
+
+**Purpose.** Reads a configured data sheet and inserts a text or Markdown template for every returned row.
+
+**Use when.** A small, filtered set of current business data must be present in the instructions before the model answers.
+
+**Do not use when.** Data is large or only occasionally needed. Expose a data-reading tool instead.
+
+| UXON property | Description |
+| --- | --- |
+| `data_sheet` | Required data sheet definition, including object, columns, filters and optional sorting/pagination. |
+| `template` | Required row template; `[#~data:ATTRIBUTE_ALIAS#]` inserts a formatted column value. |
+
+```json
+{
+  "instructions": "Current webservice:\n\n[#current_webservice#]",
+  "concepts": {
+    "current_webservice": {
+      "alias": "axenox.GenAI.DataPrintoutConcept",
+      "data_sheet": {
+        "object_alias": "axenox.ETL.webservice",
+        "columns": [
+          {"attribute_alias": "NAME"},
+          {"attribute_alias": "DESCRIPTION"}
+        ],
+        "filters": {
+          "operator": "AND",
+          "conditions": [
+            {"expression": "UID", "comparator": "==", "value": "[#~input:UID#]"}
+          ]
+        },
+        "rows_limit": 1
+      },
+      "template": "## [#~data:NAME#]\n\n[#~data:DESCRIPTION#]"
+    }
+  }
+}
+```
+
+**How to use.** Include every template column in `data_sheet.columns` and constrain the result using filters and, where appropriate, `rows_limit`. The caller resolves contextual placeholders such as `[#~input:UID#]` before constructing the concept. `GenericAssistant` and `GenericSkill` preserve the concept's `~data:` placeholders during this initial pass.
+
+**Result and limits.** Rows retain the sheet's order and are separated by a blank line. No matching rows produce empty output. Values are formatted by their data type without Markdown escaping. The concept does not add tools. Missing required configuration, unresolved caller placeholders anywhere in `data_sheet`, unresolved row-template placeholders and data-read errors raise exceptions.
 
 ## `MarkdownFilesConcept`
 
@@ -226,6 +309,7 @@ are rejected. Explicit `null` is not replaced by a default.
 | Include a small section of app documentation | `AppDocsConcept` |
 | Find where to look for or place prototype classes | `AppFolderConcept` |
 | List installed apps and find their documentation | `AppsInstalledConcept` |
+| Print selected data rows using a text template | `DataPrintoutConcept` |
 | Include maintained Markdown instruction files | `MarkdownFilesConcept` |
 | Describe selected metaobjects as a schema | `MetamodelDbmlConcept` |
 | Describe SQL-backed table objects only | `SqlDbmlConcept` |

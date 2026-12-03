@@ -378,23 +378,28 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 {
   "object_alias": "exface.Core.OBJECT",
   "columns": [
-    { "name": "ALIAS", "attribute_alias": "ALIAS" },
-    { "name": "NAME", "attribute_alias": "NAME" }
+    { "expression": "ALIAS" },
+    { "expression": "NAME" }
   ],
   "filters": {
     "operator": "AND",
     "conditions": [
-      { "expression": "ALIAS", "comparator": "[", "value": "exface.Core" }
-    ]
+      { "expression": "ALIAS", "comparator": "=", "value": "USER" }
+    ],
+    "nested_groups": []
   },
+  "sorters": null,
+  "aggregators": null,
   "rows_limit": 25,
   "rows_offset": 0
 }
 ```
 
-**Verwendung.** Das Modell übergibt ein DataSheet-UXON-Objekt mit `object_alias`, den ausgewählten `columns` und optional `filters`, `sorters`, `aggregators`, `rows_limit` und `rows_offset`. Die Anweisungen des Agenten sollten für Objekte, die viele Datensätze enthalten können, ein angemessenes Zeilenlimit vorschreiben.
+**Verwendung.** Übergeben Sie das obige Objekt als Argument `data_sheet`, nicht als JSON-kodierten String. Strikte Tool-Schemas verlangen alle sieben gezeigten Eigenschaften. Verwenden Sie `null` für ungenutzte `filters`, `sorters`, `aggregators` und `rows_limit`; das Tool entfernt diese Null-Eigenschaften vor dem Erstellen des DataSheets und behandelt sie wie ausgelassene Eigenschaften. Ein Zeilenlimit mit `null` oder ohne Angabe verwendet den Tool-Standardwert 100 und bedeutet keine unbegrenzte Abfrage. `rows_offset` ist eine nicht negative Ganzzahl, hat den Standardwert `0` und akzeptiert kein `null`. Explizite leere Arrays und Bedingungsgruppen bleiben möglich. Spalten verwenden `expression` und Bedingungswerte sind Strings. Die Anweisungen des Agenten sollten für Objekte, die viele Datensätze enthalten können, ein angemessenes Zeilenlimit vorschreiben.
 
-**Ergebnis und Grenzen.** Das Ergebnis enthält JSON-formatierte Zeilen und Metadaten in Markdown. Es gelten die üblichen ExFace-Objektberechtigungen und DataSheet-Lesebeschränkungen. Ungültige Objektaliasse, Ausdrücke oder Filter führen zu Fehlern.
+**Laufzeitregeln.** Spaltenausdrücke und Ausdrücke in Filterbedingungen, auch in verschachtelten Gruppen, MÜSSEN gültige Attributaliasse des ausgewählten Objekts einschließlich gültiger Relationspfade verwenden. Prüfen Sie die Aliasse anhand der Objektmetadaten; erraten Sie sie nicht und verwenden Sie keine Anzeigetexte oder direktes SQL. Das Argumentschema stellt die erlaubten Vergleichsoperatoren als Enum bereit; die Beschreibung nennt jedes Symbol mit seinem symbolischen Namen aus `ComparatorDataType`, zum Beispiel `== (EQUALS)` und `[ (IN)`. Die Regeln erklären außerdem, dass `=` bei Strings ohne Beachtung der Groß-/Kleinschreibung auf enthaltenen Text prüft, `==` exakte Gleichheit bedeutet und `[` für IN statt für enthaltenen Text steht. Die Regeln verlangen nur benötigte Spalten und Zeilen und nennen das Standardlimit 100 sowie die Obergrenze 1.000 für explizite Limits.
+
+**Ergebnis und Grenzen.** Das Ergebnis enthält standardmäßig eine Markdown-Tabelle; die weiteren Ausgabemodi sind unten beschrieben. Es gelten die üblichen ExFace-Objektberechtigungen und DataSheet-Lesebeschränkungen. Ungültige Objektaliasse, Ausdrücke oder Filter führen zu Fehlern.
 
 **Konfiguration.** Das Tool stellt drei UXON-Eigenschaften zur Steuerung von Format und Kontext bereit:
 

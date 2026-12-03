@@ -14,7 +14,7 @@ More depth is not automatically better. A small, well-linked start page can be r
 
 Good concepts provide information that the agent almost always needs without requiring the user to supply it. This includes stable background information, relevant rules, existing structures, or current context from the user interface.
 
-A good placeholder name indicates why the section exists. Ambiguous names may expose context without making it useful.
+See the [Concepts documentation](../Concepts/index.md) for configuration guidance and examples.
 
 ## Documentation for orientation, tools for detail
 

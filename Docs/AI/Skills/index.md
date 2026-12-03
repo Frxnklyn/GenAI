@@ -8,9 +8,9 @@ Skills are managed in Power UI under **Administration > AI > AI Skills**. A skil
 
 ## Using a skill
 
-Assign skills in the skill list of an agent version. Their instructions are appended to the system prompt after the agent instructions, and their tools are made available automatically. Agent instructions do not need skill placeholders.
+Assign skills in the skill list of an agent version. Their instructions are appended to the system prompt after the agent instructions, and their tools are made available automatically.
 
-Placeholders are supported for skills nested inside another skill. This allows the parent skill to place nested instructions at a specific position while importing the nested tools independently.
+For composing nested skill instructions, see [Nested skills in the Concepts documentation](../Concepts/index.md#nested-skills).
 
 ## Skill configuration
 
@@ -18,31 +18,11 @@ A skill is configured similarly to a normal agent: its instructions contain the 
 
 The standard `GenericSkill` accepts these optional properties in `CONFIG_UXON`:
 
-- `concepts`: named concept configurations used inside the skill instructions.
-- `skills`: named nested skills whose rendered instructions can be inserted through local placeholders.
+- `concepts`: placeholders used inside the skill instructions - see [Concepts documentation](../Concepts/index.md).
+- `skills`: named nested skills.
 - `tools`: named tool configurations contributed to the agent.
 
-Concepts add background information to a skill. Nested skills can still be configured below `skills` inside the skill's own `CONFIG_UXON`:
-
-```json
-{
-    "skills": {
-        "lookup": {
-            "alias": "my.App.lookup"
-        }
-    }
-}
-```
-
-The tools of `my.App.lookup` are imported automatically into the current skill. To also use its instructions, insert the local name `lookup` into the current skill instructions like a concept:
-
-```markdown
-Use the following lookup instructions:
-
-[#lookup#]
-```
-
-The included skill prepares its own concepts and nested skills before its instructions are inserted. The current skill can then use the imported instructions and tools exactly as an agent can. If the placeholder is omitted, the tools are still imported.
+Concepts are generated parts of the skill instructions. Configuration and examples for concepts and nested skill instructions are described in the [Concepts documentation](../Concepts/index.md).
 
 Tool names should be unique where possible. If the same name occurs more than once, the later nested skill takes precedence. A tool configured directly in the current skill takes precedence over its included skills, and a tool configured directly on the agent takes precedence over all skill tools. A warning is stored in the conversation when a tool is replaced this way.
 

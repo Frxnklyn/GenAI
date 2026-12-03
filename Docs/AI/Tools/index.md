@@ -372,23 +372,28 @@ The full result starts with a search summary. Extracts include source line numbe
 {
   "object_alias": "exface.Core.OBJECT",
   "columns": [
-    { "name": "ALIAS", "attribute_alias": "ALIAS" },
-    { "name": "NAME", "attribute_alias": "NAME" }
+    { "expression": "ALIAS" },
+    { "expression": "NAME" }
   ],
   "filters": {
     "operator": "AND",
     "conditions": [
-      { "expression": "ALIAS", "comparator": "[", "value": "exface.Core" }
-    ]
+      { "expression": "ALIAS", "comparator": "=", "value": "USER" }
+    ],
+    "nested_groups": []
   },
+  "sorters": null,
+  "aggregators": null,
   "rows_limit": 25,
   "rows_offset": 0
 }
 ```
 
-**How to use.** The model passes one DataSheet UXON object containing `object_alias`, selected `columns`, and optional `filters`, `sorters`, `aggregators`, `rows_limit`, and `rows_offset`. Agent instructions should require a reasonable row limit for objects that may contain many records.
+**How to use.** Pass the object above as the `data_sheet` argument, not as a JSON-encoded string. Strict tool schemas require all seven properties shown. Use `null` for unused `filters`, `sorters`, `aggregators`, and `rows_limit`; the tool removes these null properties before creating the DataSheet, treating them as omitted. A null or omitted row limit uses the tool default of 100, not an unlimited query. `rows_offset` is a non-negative integer, defaults to `0`, and does not accept `null`. Explicit empty arrays and condition groups remain supported. Columns use `expression` and condition values are strings. Agent instructions should require a reasonable row limit for objects that may contain many records.
 
-**Result and limits.** The result contains JSON-formatted rows and metadata in Markdown. Normal ExFace object permissions and DataSheet read restrictions apply. Invalid object aliases, expressions, or filters produce errors.
+**Runtime rules.** Column expressions and filter condition expressions, including nested groups, MUST use valid attribute aliases for the selected object, including valid relation paths. Verify aliases against object metadata; do not guess them or use display labels or raw SQL. The argument schema exposes the allowed comparators as an enum; its comparator description lists every symbol with its symbolic name from `ComparatorDataType`, for example `== (EQUALS)` and `[ (IN)`. Rules also explain that `=` is case-insensitive contains for strings, `==` is exact equality, and `[` is IN rather than contains. Rules request only needed columns and rows and state the default limit of 100 and the cap of 1,000 for explicit limits.
+
+**Result and limits.** The result contains a Markdown table by default; the other output modes are described below. Normal ExFace object permissions and DataSheet read restrictions apply. Invalid object aliases, expressions, or filters produce errors.
 
 **Configuration.** The tool exposes three UXON properties that control formatting and context:
 

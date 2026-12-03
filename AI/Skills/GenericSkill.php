@@ -267,7 +267,8 @@ class GenericSkill implements AiSkillInterface
         }
         if ($this->concepts === null) {
             $this->concepts = [];
-            $configRenderer = $this->createRenderer();
+            $configRenderer = $this->createRenderer()->copy();
+            $configRenderer->setIgnoreUnknownPlaceholders(true);
             foreach ($this->conceptsUxon as $placeholder => $conceptUxon) {
                 $renderedUxon = UxonObject::fromJson($configRenderer->render($conceptUxon->toJson()));
                 $this->concepts[] = AiFactory::createConceptFromUxon(

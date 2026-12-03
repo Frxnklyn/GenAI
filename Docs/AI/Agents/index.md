@@ -206,36 +206,11 @@ The property names in the UXON correspond to the prototype's configurable proper
 
 ## Instructions and concepts
 
-Concepts are placeholders that dynamically generate parts of the system prompt. They are maintained under `concepts` in the UXON. The key is the placeholder name used in the instructions.
-
-Example:
-
-```json
-{
-  "concepts": {
-    "introduction": {
-      "alias": "axenox.GenAI.AppDocsConcept",
-      "depth": 0,
-      "app_alias": "exface.Core",
-      "starting_page": "Getting_started/introduction.md"
-    }
-  }
-}
-```
-
-The concept can then be included in the instructions:
-
-```md
-## Introduction to the platform
-
-[#introduction#]
-```
-
-At runtime, the agent first renders the concepts and replaces the placeholders in the prompt. Concepts are suitable for context generated from data, documentation, the metamodel, or tool output. Some concepts can also provide their own tool models; during rendering, these are added to the agent's tool configuration.
+Concepts generate parts of the system prompt from data, documentation, the metamodel, or tool output. Some concepts also contribute tools to the agent. See the [Concepts documentation](../Concepts/index.md) for configuration, placeholders, and examples.
 
 ## Configuring skills
 
-Skills are reusable, non-versioned configurations assigned in the skill list of an agent version. Their instructions are appended to the system prompt after the agent instructions, and their tools are made available automatically. See the [skill reference](../Skills/index.md) for configuration, nested skill placeholders, and collision rules.
+Skills are reusable, non-versioned configurations assigned in the skill list of an agent version. Their instructions are appended to the system prompt after the agent instructions, and their tools are made available automatically. See the [skill reference](../Skills/index.md) for configuration and collision rules.
 
 ## Configuring tools
 
