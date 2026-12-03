@@ -26,6 +26,7 @@
             "axenox\\GenAI\\": ""
         },
         "exclude-from-classmap": [
+            "/Tests/",
             "/Config/",
             "/Translations/",
             "/Model/"
