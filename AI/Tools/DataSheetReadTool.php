@@ -4,6 +4,7 @@ namespace axenox\GenAI\AI\Tools;
 use axenox\GenAI\AI\Traits\AllowedObjectsTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
+use axenox\GenAI\Common\Rules\DataSheetReadRules;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
 use axenox\GenAI\Exceptions\AiToolRuntimeWarning;
 use axenox\GenAI\Interfaces\AiTaskHandlerInterface;
@@ -11,7 +12,6 @@ use exface\Core\Interfaces\Tasks\TaskInterface;
 use axenox\GenAI\Interfaces\AiToolResultInterface;
 use exface\Core\CommonLogic\Actions\ServiceParameter;
 use exface\Core\CommonLogic\UxonObject;
-use exface\Core\DataTypes\JsonSchemaDataType;
 use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\Exceptions\DataSheets\DataSheetReadError;
 use exface\Core\Facades\DocsFacade\MarkdownPrinters\ObjectMarkdownPrinter;
@@ -32,6 +32,8 @@ use exface\Core\Interfaces\WorkbenchInterface;
  * Use `allowed_objects` to restrict the main query object to fully qualified aliases
  * or delimited regular expressions. Without this restriction, any object accessible
  * to the current user can be read.
+ * Non-aggregated reads also include system attributes, such as record identifiers
+ * and concurrency timestamps, even when they were not explicitly requested.
  * 
  * ## Example tool
  * 
@@ -141,16 +143,6 @@ class DataSheetReadTool extends AbstractAiTool
     public const OUTPUT_JSON = 'json';
     public const OUTPUT_MARKDOWN = 'markdown';
     
-    private const DEFAULT_LIMIT = 100;
-    private const MAX_LIMIT = 1000;
-
-    private const NULLABLE_DATA_SHEET_PROPERTIES = [
-        'filters',
-        'sorters',
-        'aggregators',
-        'rows_limit'
-    ];
-    
     private $outputMode = self::OUTPUT_MARKDOWN_TABLE;
     private $headerLevel = 2;
     private $includeObjectDescription = null;
@@ -250,18 +242,7 @@ class DataSheetReadTool extends AbstractAiTool
 
         $this->checkObjectAllowed($dataSheet->getMetaObject()->getAliasWithNamespace(), $prompt);
 
-        if ($dataSheet->getColumns()->isEmpty()) {
-            foreach ($dataSheet->getMetaObject()->getAttributes()->getReadable() as $attr) {
-                $dataSheet->getColumns()->addFromAttribute($attr);
-            }
-        }
-
-        $limit = $dataSheet->getRowsLimit();
-        if ($limit === null) {
-            $dataSheet->setRowsLimit(self::DEFAULT_LIMIT);
-        } elseif ($limit > self::MAX_LIMIT) {
-            $dataSheet->setRowsLimit(self::MAX_LIMIT);
-        }
+        DataSheetReadRules::prepareSheet($dataSheet);
 
         try {
             $dataSheet->dataRead();
@@ -312,17 +293,7 @@ class DataSheetReadTool extends AbstractAiTool
      */
     private static function normalizeDataSheetInput(mixed $input) : DataSheetInterface|UxonObject
     {
-        if ($input instanceof DataSheetInterface) {
-            return $input;
-        }
-
-        $uxon = UxonObject::fromAnything($input);
-        foreach (self::NULLABLE_DATA_SHEET_PROPERTIES as $property) {
-            if ($uxon->getProperty($property) === null) {
-                $uxon->unsetProperty($property);
-            }
-        }
-        return $uxon;
+        return DataSheetReadRules::normalizeInput($input);
     }
 
     /**
@@ -591,12 +562,7 @@ MD;
      */
     public function getRules(): ?string
     {
-        $rules = [
-            '- Verify object and attribute aliases against the object metadata before querying; never guess aliases.',
-            '- `columns[].expression` and every filter condition\'s `expression`, including nested filter groups, MUST be valid attribute aliases for `object_alias`, including valid relation paths. Do not use display labels or raw SQL.',
-            '- Choose filter comparators from the enum in the argument schema. For strings, `=` means case-insensitive contains and `==` means exact equality; `[` means IN, not contains. Supply condition values as strings.',
-            '- Read only the columns and rows needed. The default row limit is ' . self::DEFAULT_LIMIT . '; explicit limits above ' . self::MAX_LIMIT . ' are capped at ' . self::MAX_LIMIT . '.'
-        ];
+        $rules = [DataSheetReadRules::getRules()];
         if ($this->allowedObjects !== []) {
             $rules[] = '- Read only main objects whose fully qualified alias matches allowed_objects: '
                 . implode(', ', $this->allowedObjects) . '. Plain aliases are case-insensitive; regex flags control case sensitivity.';
@@ -625,48 +591,7 @@ MD;
      */
     protected static function buildSchemaForDataSheet(bool $requireAllProperties = true): array
     {
-        $schema = [
-            'type' => 'object',
-            'description' => 'UXON model of the DataSheet to read',
-            'required' => ['object_alias', 'columns'],
-            'additionalProperties' => false,
-            'properties' => [
-                'object_alias' => [
-                    'type' => 'string',
-                    'description' => 'Fully qualified alias (with namespace) of the meta object to read data from'
-                ],
-                'columns' => [
-                    'type' => 'array',
-                    'description' => 'Array of columns to read',
-                    'items' => JsonSchemaDataType::buildSchemaForDataSheetColumn()
-                ],
-                'filters' => JsonSchemaDataType::buildSchemaForConditionGroup(),
-                'sorters' => [
-                    'type' => 'array',
-                    'description' => 'Array of sorter definitions',
-                    'items' => JsonSchemaDataType::buildSchemaForDataSheetSorter()
-                ],
-                'aggregators' => JsonSchemaDataType::buildSchemaForDataSheetAggregators(),
-                'rows_limit' => [
-                    'type' => 'integer',
-                    'description' => 'Maximum number of rows to return',
-                ],
-                'rows_offset' => [
-                    'type' => 'integer',
-                    'description' => 'Number of rows to skip (for pagination). Defaults to 0.',
-                    'minimum' => 0
-                ]
-            ]
-        ];
-        foreach (self::NULLABLE_DATA_SHEET_PROPERTIES as $property) {
-            $schema['properties'][$property] = [
-                'anyOf' => [$schema['properties'][$property], ['type' => 'null']]
-            ];
-        }
-        if ($requireAllProperties) {
-            $schema['required'] = array_keys($schema['properties']);
-        }
-        return $schema;
+        return DataSheetReadRules::getSchema($requireAllProperties);
     }
 
     /**

@@ -1,7 +1,8 @@
 <?php
 namespace axenox\GenAI\Tests\PHPUnit\Unit\Tools;
 
-use axenox\GenAI\AI\Tools\DataSheetWriteTool;
+use axenox\GenAI\AI\Tools\DataReadWriteTool;
+use exface\Core\CommonLogic\DataSheets\DataSheet;
 use axenox\GenAI\Common\ApiAdapters\CompletionsApiRequestAdapter;
 use axenox\GenAI\Common\DataQueries\AiQuery;
 use axenox\GenAI\DataConnectors\OpenAiConnector;
@@ -24,7 +25,7 @@ use ReflectionMethod;
 /**
  * Covers compact DataSheet conversion, fail-closed configuration and pre-write validation.
  */
-class DataSheetWriteToolTest extends TestCase
+class DataReadWriteToolTest extends TestCase
 {
     /**
      * Positional values survive regular UXON import, including null, false and zero.
@@ -48,7 +49,7 @@ class DataSheetWriteToolTest extends TestCase
             ],
             'rows' => [['123', null, 0, false], ['456', 'Example', 19.5, true]]
         ]);
-        $method = new ReflectionMethod(DataSheetWriteTool::class, 'normalizeDataSheetInput');
+        $method = new ReflectionMethod(DataReadWriteTool::class, 'normalizeDataSheetInput');
         $uxon = $method->invoke(null, $input);
         $expected = [
             ['UID' => '123', 'NAME' => null, 'PRICE' => 0, 'ACTIVE' => false],
@@ -73,7 +74,7 @@ class DataSheetWriteToolTest extends TestCase
     public function testRejectsMalformedRows(array $input): void
     {
         $this->expectException(UnexpectedValueException::class);
-        (new ReflectionMethod(DataSheetWriteTool::class, 'normalizeDataSheetInput'))->invoke(null, $input);
+        (new ReflectionMethod(DataReadWriteTool::class, 'normalizeDataSheetInput'))->invoke(null, $input);
     }
 
     /**
@@ -102,9 +103,9 @@ class DataSheetWriteToolTest extends TestCase
     public function testRequiresAllowedObjects(array $config): void
     {
         $this->expectException(UnexpectedValueException::class);
-        $tool = new DataSheetWriteTool(
+        $tool = new DataReadWriteTool(
             new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]),
-            new UxonObject($config)
+            new UxonObject($config + ['allowed_operations' => ['read', 'create', 'update']])
         );
         $tool->getArguments();
     }
@@ -128,7 +129,7 @@ class DataSheetWriteToolTest extends TestCase
      */
     public function testRejectsInvocationWithoutConfiguration(): void
     {
-        $tool = new DataSheetWriteTool(new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]));
+        $tool = new DataReadWriteTool(new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]));
         $this->expectException(UnexpectedValueException::class);
         $tool->invoke($this->createStub(AiTaskHandlerInterface::class), $this->createStub(TaskInterface::class), []);
     }
@@ -138,9 +139,9 @@ class DataSheetWriteToolTest extends TestCase
      */
     public function testRequiresExplicitOperation(): void
     {
-        $tool = new DataSheetWriteTool(
+        $tool = new DataReadWriteTool(
             new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]),
-            new UxonObject(['allowed_objects' => ['my.App.PRODUCT']])
+            new UxonObject(['allowed_objects' => ['my.App.PRODUCT'], 'allowed_operations' => ['read', 'create', 'update']])
         );
         $this->expectException(AiToolRuntimeError::class);
         $this->expectExceptionMessage('operation must be');
@@ -162,7 +163,9 @@ class DataSheetWriteToolTest extends TestCase
     public function testValidatesWriteSheet(string $objectAlias, string $expression, array $rows, string $operation, ?string $error, string $uidDelimiter = ','): void
     {
         $workbench = new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]);
-        $tool = new DataSheetWriteTool($workbench, new UxonObject(['allowed_objects' => ['/^my\.App\.PRODUCT$/i']]));
+        $tool = new DataReadWriteTool($workbench, new UxonObject([
+            'allowed_objects' => ['/^my\.App\.PRODUCT$/i'], 'allowed_operations' => ['read', 'create', 'update']
+        ]));
         $object = new MetaObject(new Model($workbench));
         $object->setAlias($objectAlias);
         $object->setNamespace('my.App');
@@ -180,7 +183,7 @@ class DataSheetWriteToolTest extends TestCase
             $this->expectException(AiToolRuntimeError::class);
             $this->expectExceptionMessage($error);
         }
-        (new ReflectionMethod(DataSheetWriteTool::class, 'validateWriteSheet'))->invoke(
+        (new ReflectionMethod(DataReadWriteTool::class, 'validateWriteSheet'))->invoke(
             $tool, $sheet, $operation, $this->createStub(TaskInterface::class)
         );
         self::assertNull($error);
@@ -212,8 +215,9 @@ class DataSheetWriteToolTest extends TestCase
     public function testExposesCompactSchemaInModelRequest(): void
     {
         $workbench = new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]);
-        $tool = new DataSheetWriteTool($workbench, new UxonObject([
-            'name' => 'write_products', 'allowed_objects' => ['my.App.PRODUCT']
+        $tool = new DataReadWriteTool($workbench, new UxonObject([
+            'name' => 'manage_products', 'allowed_objects' => ['my.App.PRODUCT'],
+            'allowed_operations' => ['create', 'update']
         ]));
         $connector = new OpenAiConnector(
             new DataConnectorSelector($workbench, OpenAiConnector::class),
@@ -227,11 +231,197 @@ class DataSheetWriteToolTest extends TestCase
         $validator = new Validator();
         $validator->validate($value, $schema);
         self::assertTrue($validator->isValid(), json_encode($validator->getErrors()));
-        self::assertEqualsCanonicalizing(['data_sheet', 'operation'], $schema->required);
+        self::assertSame(['operation', 'data_sheet'], $schema->required);
+        self::assertSame(['operation', 'data_sheet'], array_keys(get_object_vars($schema->properties)));
         self::assertSame(['create', 'update'], $schema->properties->operation->enum);
         self::assertStringContainsString('allowed_objects: my.App.PRODUCT', $request->tools[0]->function->description);
-        self::assertSame([json_decode(json_encode($value->data_sheet), true), 'create'], $tool->normalizeArguments([
+        self::assertSame(['create', json_decode(json_encode($value->data_sheet), true)], $tool->normalizeArguments([
             'operation' => 'create', 'data_sheet' => $value->data_sheet
         ]));
     }
+
+    /**
+     * Missing, empty and invalid operation restrictions never expose a usable tool.
+     * 
+     * @param mixed $operations
+     * @return void
+     */
+    #[DataProvider('invalidOperations')]
+    public function testRequiresValidAllowedOperations(mixed $operations): void
+    {
+        $config = ['allowed_objects' => ['my.App.PRODUCT']];
+        if ($operations !== null) {
+            $config['allowed_operations'] = $operations;
+        }
+        $this->expectException(UnexpectedValueException::class);
+        $tool = new DataReadWriteTool(new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]), new UxonObject($config));
+        $tool->getArguments();
+    }
+
+    /**
+     * @return iterable<string,array{mixed}>
+     */
+    public static function invalidOperations(): iterable
+    {
+        yield 'omitted' => [null];
+        yield 'empty' => [[]];
+        yield 'delete unsupported' => [['delete']];
+        yield 'invalid type' => [[42]];
+        yield 'map' => [['operation' => 'read']];
+    }
+
+    /**
+     * Disabled operations are rejected before parsing data or accessing the metamodel.
+     * 
+     * @return void
+     */
+    public function testRejectsDisabledOperation(): void
+    {
+        $tool = new DataReadWriteTool(new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]), new UxonObject([
+            'allowed_objects' => ['my.App.PRODUCT'], 'allowed_operations' => ['read']
+        ]));
+        $this->expectException(AiToolRuntimeError::class);
+        $this->expectExceptionMessage('allowed_operations: read');
+        $tool->invoke($this->createStub(AiTaskHandlerInterface::class), $this->createStub(TaskInterface::class), ['create', null]);
+    }
+
+    /**
+     * The advertised schema follows enabled operations and rejects the other payload shape.
+     * 
+     * @param array $operations
+     * @return void
+     */
+    #[DataProvider('operationSets')]
+    public function testAdvertisesOnlyEnabledOperations(array $operations): void
+    {
+        $tool = new DataReadWriteTool(new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]), new UxonObject([
+            'allowed_objects' => ['my.App.PRODUCT'], 'allowed_operations' => $operations
+        ]));
+        $arguments = $tool->getArguments();
+        $operationSchema = json_decode($arguments[0]->getCustomProperty('json_schema'));
+        $sheetSchema = json_decode($arguments[1]->getCustomProperty('json_schema'));
+        self::assertSame($operations, $operationSchema->enum);
+        $read = [
+            'object_alias' => 'my.App.PRODUCT', 'columns' => [['expression' => 'NAME']],
+            'filters' => null, 'sorters' => null, 'aggregators' => null, 'rows_limit' => 25, 'rows_offset' => 0
+        ];
+        $write = ['object_alias' => 'my.App.PRODUCT', 'columns' => [['expression' => 'NAME']], 'rows' => [['Example']]];
+        foreach ([[$read, in_array('read', $operations, true)], [$write, count(array_intersect(['create', 'update'], $operations)) > 0]] as [$input, $valid]) {
+            $validator = new Validator();
+            $value = json_decode(json_encode($input));
+            $validator->validate($value, $sheetSchema);
+            self::assertSame($valid, $validator->isValid(), json_encode($validator->getErrors()));
+        }
+    }
+
+    /**
+     * @return iterable<string,array{array}>
+     */
+    public static function operationSets(): iterable
+    {
+        yield 'read only' => [['read']];
+        yield 'create only' => [['create']];
+        yield 'update only' => [['update']];
+        yield 'mixed' => [['read', 'create', 'update']];
+    }
+
+    /**
+     * Argument name overrides must not restore disabled operations or write payload schemas.
+     * 
+     * @return void
+     */
+    public function testRestrictsRenamedArguments(): void
+    {
+        $tool = new DataReadWriteTool(new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]), new UxonObject([
+            'allowed_objects' => ['my.App.PRODUCT'], 'allowed_operations' => ['read'],
+            'arguments' => [['name' => 'op', 'required' => false], ['name' => 'sheet']]
+        ]));
+        $arguments = $tool->getArguments();
+        self::assertSame(['op', 'sheet'], array_map(static fn ($argument) => $argument->getName(), $arguments));
+        self::assertTrue($arguments[0]->isRequired());
+        self::assertSame(['read'], json_decode($arguments[0]->getCustomProperty('json_schema'), true)['enum']);
+        $sheetSchema = json_decode($arguments[1]->getCustomProperty('json_schema'), true);
+        self::assertArrayHasKey('rows_limit', $sheetSchema['properties']);
+        self::assertArrayNotHasKey('rows', $sheetSchema['properties']);
+    }
+
+    /**
+     * Reads preserve limits and return standard DataSheet JSON without prose or formatting settings.
+     * 
+     * @param int|null $limit
+     * @param int $expectedLimit
+     * @return void
+     */
+    #[DataProvider('readLimits')]
+    public function testReadsDataSheetJson(?int $limit, int $expectedLimit): void
+    {
+        $workbench = new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]);
+        $tool = new DataReadWriteTool($workbench, new UxonObject([
+            'allowed_objects' => ['my.App.PRODUCT'], 'allowed_operations' => ['read']
+        ]));
+        $object = new MetaObject(new Model($workbench));
+        $object->setAlias('PRODUCT');
+        $object->setNamespace('my.App');
+        $object->addAttribute(new Attribute($object, 'NAME', 'NAME'));
+        $sheet = $this->getMockBuilder(DataSheet::class)->setConstructorArgs([$object])->onlyMethods(['dataRead'])->getMock();
+        $sheet->importUxonObject(new UxonObject(['columns' => [['expression' => 'NAME']], 'rows' => [['NAME' => 'Example']]]));
+        $sheet->setRowsLimit($limit);
+        $sheet->expects(self::once())->method('dataRead')->willReturn(1);
+        $result = $tool->invoke($this->createStub(AiTaskHandlerInterface::class), $this->createStub(TaskInterface::class), ['read', $sheet]);
+        self::assertSame($expectedLimit, $sheet->getRowsLimit());
+        $data = json_decode($result->getValue(), true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame('my.App.PRODUCT', $data['object_alias']);
+        self::assertSame([['NAME' => 'Example']], $data['rows']);
+        self::assertSame($expectedLimit, $data['rows_limit']);
+        self::assertSame([], $result->getAppendix());
+    }
+
+    /**
+     * @return iterable<string,array{?int,int}>
+     */
+    public static function readLimits(): iterable
+    {
+        yield 'default' => [null, 100];
+        yield 'explicit' => [25, 25];
+        yield 'capped' => [2000, 1000];
+    }
+
+    /**
+     * Even a prepared read sheet is checked against the shared required allow-list.
+     * 
+     * @return void
+     */
+    public function testRejectsReadOfDisallowedObject(): void
+    {
+        $workbench = new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]);
+        $tool = new DataReadWriteTool($workbench, new UxonObject([
+            'allowed_objects' => ['my.App.PRODUCT'], 'allowed_operations' => ['read']
+        ]));
+        $object = new MetaObject(new Model($workbench));
+        $object->setAlias('OTHER');
+        $object->setNamespace('my.App');
+        $sheet = $this->getMockBuilder(DataSheet::class)->setConstructorArgs([$object])->onlyMethods(['dataRead'])->getMock();
+        $sheet->expects(self::never())->method('dataRead');
+        $this->expectException(AiToolRuntimeError::class);
+        $this->expectExceptionMessage('is not in allowed_objects');
+        $tool->invoke($this->createStub(AiTaskHandlerInterface::class), $this->createStub(TaskInterface::class), ['read', $sheet]);
+    }
+
+    /**
+     * Write rows cannot be disguised as a read query.
+     * 
+     * @return void
+     */
+    public function testRejectsWriteShapeForRead(): void
+    {
+        $tool = new DataReadWriteTool(new Workbench(['DEBUG.LIVE_CLASS_AUTOLOADER' => false]), new UxonObject([
+            'allowed_objects' => ['my.App.PRODUCT'], 'allowed_operations' => ['read']
+        ]));
+        $this->expectException(AiToolRuntimeError::class);
+        $this->expectExceptionMessage('not rows or write options');
+        $tool->invoke($this->createStub(AiTaskHandlerInterface::class), $this->createStub(TaskInterface::class), [
+            'read',
+            ['object_alias' => 'my.App.PRODUCT', 'columns' => [['expression' => 'NAME']], 'rows' => [['Example']]]
+        ]);
+}
 }

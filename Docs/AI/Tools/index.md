@@ -45,7 +45,7 @@ the original file objects are used. Reopened conversations use the stored file s
 | Run a tightly controlled local command | `CommandLineTool` |
 | Inspect Git changes and history | `GitTool` |
 | Validate PHP syntax | `DevLintPHPTool` |
-| Read or write ExFace object data | `DataSheetReadTool` or `DataSheetWriteTool`; `DataSheetImportTool` for configured import schemas |
+| Read or write ExFace object data | `DataReadWriteTool`; `DataSheetReadTool` for reads only; `DataSheetImportTool` for configured import schemas |
 | Reference or create registry-approved model components | `ModelComponentSaveTool` |
 | Retrieve the physical schema of an SQL connection | `SqlDbmlTool` |
 | Find object data by a configured attribute | `ModelObjectSearchTool` |
@@ -395,6 +395,8 @@ The full result starts with a search summary. Extracts include source line numbe
 
 **Result and limits.** The result contains a Markdown table by default; the other output modes are described below. Normal ExFace object permissions and DataSheet read restrictions apply. Invalid object aliases, expressions, or filters produce errors.
 
+**System columns.** Non-aggregated reads automatically request the object's system attributes, including configured concurrency timestamps and system identifiers, even when the LLM only selects business columns. These fields are included in the output and the runtime rules explain that original concurrency values must be preserved for later updates. No extra system columns are requested by the tool for grouped or aggregate-all queries, preserving their aggregation semantics.
+
 **Configuration.** The tool exposes UXON properties that control object access, formatting and context:
 
 | UXON property | Type | Default | Description |
@@ -412,32 +414,59 @@ The allow-list is checked against the resolved main object's alias before readin
 
 **Warnings and recoverable issues.** Unsupported or invalid configuration values are treated as warnings rather than fatal errors. The tool falls back to the safe default and keeps the response running. Empty result sets also produce a warning, while failed object-description rendering is swallowed and logged as a warning without breaking the tool result.
 
-## `DataSheetWriteTool`
+## `DataReadWriteTool`
 
-**Alias:** `axenox.GenAI.DataSheetWriteTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CDataSheetWriteTool)
+**Alias:** `axenox.GenAI.DataReadWriteTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CDataReadWriteTool)
 
-**Purpose.** Creates or updates rows using compact, object-independent DataSheets. This is a simpler alternative to `DataSheetImportTool` when the designer only needs to configure which objects the agent may write.
+**Purpose.** Reads, creates or updates data with one set of object and operation restrictions. Write payloads use compact, object-independent DataSheets, without per-object import schemas.
 
-**Use when.** The agent knows the target object and its writable attributes and needs to create or update records without a separate schema for every object.
+**Use when.** The agent needs read and/or write access to explicitly allowed objects. Every enabled operation applies to every allowed object; use separate instances when read and write targets differ.
 
 **Do not use when.** Do not guess aliases or expose unrestricted writes. Use `ModelObjectInfoTool` to verify metadata first. For nested sheets or field-specific import schemas, use `DataSheetImportTool`; for reading, use `DataSheetReadTool`.
 
 | UXON property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `allowed_objects` | array | Yes | Non-empty list of fully qualified object aliases or delimited regular expressions. Plain aliases are case-insensitive; regex flags control case sensitivity. Missing, empty or invalid configuration is an error: nothing is writable by default. |
+| `allowed_objects` | array | Yes | Non-empty list of fully qualified object aliases or delimited regular expressions. Plain aliases are case-insensitive; regex flags control case sensitivity. Missing, empty or invalid configuration is an error: no object is accessible by default. |
+| `allowed_operations` | enum array | Yes | Non-empty subset of `read`, `create`, `update`. Missing, empty or invalid configuration is an error. Only configured operations and their DataSheet shapes are advertised; disabled operations are rejected at runtime. No delete or upsert. |
 
 ```json
 {
-  "alias": "axenox.GenAI.DataSheetWriteTool",
-  "name": "write_products",
-  "allowed_objects": ["my.App.PRODUCT"]
+  "alias": "axenox.GenAI.DataReadWriteTool",
+  "name": "manage_products",
+  "allowed_objects": ["my.App.PRODUCT"],
+  "allowed_operations": ["read", "create", "update"]
 }
 ```
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `data_sheet` | Yes | Structured object with `object_alias`, `columns` and positional `rows`. |
-| `operation` | Yes | `create` for new records or `update` for existing records; no upsert. |
+| `operation` | Yes | One of the configured `read`, `create`, `update` operations. |
+| `data_sheet` | Yes | DataSheet read query, or a write object with `object_alias`, `columns` and positional `rows`. |
+
+Arguments are defined in this order: `operation` first, then `data_sheet`, so logs show the operation before the payload.
+
+**Read example.**
+
+```json
+{
+  "operation": "read",
+  "data_sheet": {
+    "object_alias": "my.App.PRODUCT",
+    "columns": [{"expression": "UID"}, {"expression": "NAME"}],
+    "filters": null,
+    "sorters": null,
+    "aggregators": null,
+    "rows_limit": 25,
+    "rows_offset": 0
+  }
+}
+```
+
+**Reading.** Supports filters, sorters, aggregators, pagination, default limit 100 and cap 1,000 for explicit limits. Strict schemas require every query property shown; use null for unused nullable options and zero for the initial offset. Read queries do not accept rows. Related attributes are permitted for reads under normal DataSheet permissions; the allow-list restricts the resolved main object.
+
+**Output format.** This tool extends `AbstractAiTool` directly, not `DataSheetReadTool`. It always returns DataSheet JSON, with no prose prefix, Markdown rendering or object descriptions. The former `output_mode`, `header_level` and `include_object_description` settings are not supported. Use `DataSheetReadTool` when configurable read rendering is needed. Both tools share query schemas, input preparation and read rules through `DataSheetReadRules`. Empty reads attach a warning.
+
+**System columns.** As with `DataSheetReadTool`, non-aggregated reads automatically request system attributes and return their values, so the agent can see identifiers and concurrency timestamps without knowing their aliases in advance. The runtime rules explain this and require preserving the original values for updates. Grouped and aggregate-all reads do not request extra system columns.
 
 **Create example.**
 
@@ -480,7 +509,9 @@ The allow-list is checked against the resolved main object's alias before readin
 
 **Runtime rules and limits.** The resolved object must match `allowed_objects` before writing. Only direct writable attributes (and the UID identifying rows) are supported; relation paths, formulas, constants, aggregated columns, nested sheets and filter-based updates are rejected. Write related objects through separate calls for explicitly allowed targets. Updates require the object's UID column and a single, non-empty UID in every row; UID lists using the attribute's configured delimiter are rejected. The tool calls `dataCreate(false)` or `dataUpdate(false)`, so creates do not update existing records and updates do not create missing records. Normal DataSheet validation, transactions and behaviors remain active. There is no read-style pagination or row cap.
 
-**Result.** A Markdown-compatible string reports the operation, affected row count and object alias, for example `Updated 1 row(s) in "my.App.PRODUCT".` Invalid inputs or failed writes produce tool errors.
+**Result.** Every operation returns the resulting DataSheet's standard JSON export, including `object_alias`, column definitions, named row objects (not positional input rows), and query options. Creates and updates return the saved sheet, including generated values available on it, not an affected-row-count message. Standard exports omit `rows` when the sheet is empty. Guidance and warnings are attached separately from the JSON value. Invalid inputs, disallowed operations or failed data access produce tool errors.
+
+**Update concurrency.** When updates are enabled, non-aggregated reads attach object-specific update requirements from `DataSheetWriteRules` in the result appendix, separate from the JSON value. Enabled timestamping behaviors with conflict detection require their configured updated-on attribute (not necessarily `MODIFIED_ON`); disabled behaviors or conflict checks add no requirements. Read each target row including its UID and concurrency fields, then include the original timestamps unchanged in the positional update rows, even if those fields are read-only. Missing concurrency columns produce a corrective error before writing. Never invent timestamps, use the current time, or fetch fresh timestamps immediately before saving to bypass conflict detection. On a conflict, reread and review the intended changes before retrying. Creates do not require a previous timestamp. Read-only instances and grouped or aggregate-all results do not include write requirements; `ModelObjectInfoTool` remains focused on object metadata.
 
 ## `ModelObjectSearchTool`
 

@@ -46,7 +46,7 @@ gespeicherten Dateikopien.
 | Einen streng kontrollierten lokalen Befehl ausführen | `CommandLineTool` |
 | Git-Änderungen und Historie untersuchen | `GitTool` |
 | PHP-Syntax validieren | `DevLintPHPTool` |
-| ExFace-Objektdaten lesen oder schreiben | `DataSheetReadTool` oder `DataSheetWriteTool`; `DataSheetImportTool` für konfigurierte Importschemas |
+| ExFace-Objektdaten lesen oder schreiben | `DataReadWriteTool`; `DataSheetReadTool` nur zum Lesen; `DataSheetImportTool` für konfigurierte Importschemas |
 | Registry-freigegebene Modellkomponenten referenzieren oder erstellen | `ModelComponentSaveTool` |
 | Das physische Schema einer SQL-Verbindung abrufen | `SqlDbmlTool` |
 | Objektdaten anhand eines konfigurierten Attributs finden | `ModelObjectSearchTool` |
@@ -401,6 +401,8 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 **Ergebnis und Grenzen.** Das Ergebnis enthält standardmäßig eine Markdown-Tabelle; die weiteren Ausgabemodi sind unten beschrieben. Es gelten die üblichen ExFace-Objektberechtigungen und DataSheet-Lesebeschränkungen. Ungültige Objektaliasse, Ausdrücke oder Filter führen zu Fehlern.
 
+**Systemspalten.** Nicht aggregierte Lesevorgänge fordern automatisch die Systemattribute des Objekts an, einschließlich konfigurierter Nebenläufigkeitszeitstempel und Systemkennungen, auch wenn das LLM nur fachliche Spalten auswählt. Diese Felder erscheinen in der Ausgabe; die Laufzeitregeln verlangen, ursprüngliche Nebenläufigkeitswerte für spätere Aktualisierungen beizubehalten. Für gruppierte oder vollständig aggregierte Abfragen fordert das Tool keine zusätzlichen Systemspalten an, damit die Aggregationssemantik erhalten bleibt.
+
 **Konfiguration.** Das Tool stellt UXON-Eigenschaften zur Steuerung von Objektzugriff, Format und Kontext bereit:
 
 | UXON-Eigenschaft | Typ | Standard | Beschreibung |
@@ -418,32 +420,59 @@ Die Liste wird vor dem Lesen gegen den Alias des aufgelösten Hauptobjekts gepr�
 
 **Warnungen und behebbare Fehler.** Nicht unterstützte oder ungültige Konfigurationen werden als Warnungen behandelt, nicht als harte Fehler. Das Tool fällt auf den sicheren Standardwert zurück und setzt die Antwort fort. Leere Ergebnismengen erzeugen ebenfalls eine Warnung; das Rendern der Objektbeschreibung wird bei Fehlern abgefangen und als Warnung geloggt, ohne das Tool-Ergebnis zu brechen.
 
-## `DataSheetWriteTool`
+## `DataReadWriteTool`
 
-**Alias:** `axenox.GenAI.DataSheetWriteTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CDataSheetWriteTool)
+**Alias:** `axenox.GenAI.DataReadWriteTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CDataReadWriteTool)
 
-**Zweck.** Erstellt oder aktualisiert Zeilen mit kompakten, objektunabhängigen DataSheets. Dies ist eine einfachere Alternative zu `DataSheetImportTool`, wenn der Designer nur festlegen muss, welche Objekte der Agent schreiben darf.
+**Zweck.** Liest, erstellt oder aktualisiert Daten mit gemeinsamen Objekt- und Operationsbeschränkungen. Schreibdaten verwenden kompakte, objektunabhängige DataSheets ohne separate Importschemas je Objekt.
 
-**Verwenden, wenn.** Der Agent das Zielobjekt und seine schreibbaren Attribute kennt und Datensätze ohne separates Schema für jedes Objekt erstellen oder aktualisieren soll.
+**Verwenden, wenn.** Der Agent Lese- und/oder Schreibzugriff auf ausdrücklich erlaubte Objekte benötigt. Jede aktivierte Operation gilt für jedes erlaubte Objekt; verwenden Sie separate Instanzen, wenn Lese- und Schreibziele unterschiedlich sind.
 
 **Nicht verwenden, wenn.** Erraten Sie keine Aliasse und erlauben Sie keine uneingeschränkten Schreibzugriffe. Prüfen Sie Metadaten zuerst mit `ModelObjectInfoTool`. Für verschachtelte Sheets oder feldspezifische Importschemas verwenden Sie `DataSheetImportTool`; zum Lesen verwenden Sie `DataSheetReadTool`.
 
 | UXON-Eigenschaft | Typ | Erforderlich | Beschreibung |
 | --- | --- | --- | --- |
-| `allowed_objects` | array | Ja | Nicht leere Liste vollqualifizierter Objektaliasse oder regulärer Ausdrücke mit Begrenzungszeichen. Einfache Aliasse beachten keine Groß-/Kleinschreibung; Regex-Flags steuern diese. Fehlende, leere oder ungültige Konfiguration ist ein Fehler: Standardmäßig ist nichts schreibbar. |
+| `allowed_objects` | array | Ja | Nicht leere Liste vollqualifizierter Objektaliasse oder regulärer Ausdrücke mit Begrenzungszeichen. Einfache Aliasse beachten keine Groß-/Kleinschreibung; Regex-Flags steuern diese. Fehlende, leere oder ungültige Konfiguration ist ein Fehler: Standardmäßig ist kein Objekt zugänglich. |
+| `allowed_operations` | Enum-Array | Ja | Nicht leere Teilmenge aus `read`, `create`, `update`. Fehlende, leere oder ungültige Konfiguration ist ein Fehler. Nur konfigurierte Operationen und ihre DataSheet-Formate werden angeboten; deaktivierte Operationen werden zur Laufzeit abgelehnt. Kein Löschen oder Upsert. |
 
 ```json
 {
-  "alias": "axenox.GenAI.DataSheetWriteTool",
-  "name": "write_products",
-  "allowed_objects": ["my.App.PRODUCT"]
+  "alias": "axenox.GenAI.DataReadWriteTool",
+  "name": "manage_products",
+  "allowed_objects": ["my.App.PRODUCT"],
+  "allowed_operations": ["read", "create", "update"]
 }
 ```
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
-| `data_sheet` | Ja | Strukturiertes Objekt mit `object_alias`, `columns` und positionsbasierten `rows`. |
-| `operation` | Ja | `create` für neue oder `update` für vorhandene Datensätze; kein Upsert. |
+| `operation` | Ja | Eine der konfigurierten Operationen `read`, `create`, `update`. |
+| `data_sheet` | Ja | DataSheet-Leseabfrage oder Schreibobjekt mit `object_alias`, `columns` und positionsbasierten `rows`. |
+
+Die Argumentreihenfolge ist zuerst `operation`, dann `data_sheet`, damit Logs die Operation vor den Nutzdaten anzeigen.
+
+**Beispiel zum Lesen.**
+
+```json
+{
+  "operation": "read",
+  "data_sheet": {
+    "object_alias": "my.App.PRODUCT",
+    "columns": [{"expression": "UID"}, {"expression": "NAME"}],
+    "filters": null,
+    "sorters": null,
+    "aggregators": null,
+    "rows_limit": 25,
+    "rows_offset": 0
+  }
+}
+```
+
+**Lesen.** Unterstützt Filter, Sortierungen, Aggregatoren, Pagination, Standardlimit 100 und Obergrenze 1.000 für explizite Limits. Strikte Schemas verlangen alle gezeigten Abfrageeigenschaften; verwenden Sie null für ungenutzte nullable Optionen und `0` für den initialen Offset. Leseabfragen akzeptieren keine Zeilen. Verbundene Attribute sind beim Lesen unter normalen DataSheet-Berechtigungen erlaubt; die Liste beschränkt das aufgelöste Hauptobjekt.
+
+**Ausgabeformat.** Dieses Tool erweitert direkt `AbstractAiTool`, nicht `DataSheetReadTool`. Es liefert immer DataSheet-JSON ohne einleitenden Text, Markdown-Rendering oder Objektbeschreibungen. Die bisherigen Einstellungen `output_mode`, `header_level` und `include_object_description` werden nicht unterstützt. Verwenden Sie `DataSheetReadTool`, wenn konfigurierbares Lese-Rendering benötigt wird. Beide Tools teilen Abfrageschemas, Eingabevorbereitung und Leseregeln über `DataSheetReadRules`. Leere Leseergebnisse enthalten eine separate Warnung.
+
+**Systemspalten.** Wie bei `DataSheetReadTool` fordern nicht aggregierte Lesevorgänge automatisch Systemattribute an und geben ihre Werte zurück. So sieht der Agent Kennungen und Nebenläufigkeitszeitstempel, ohne deren Aliasse vorher kennen zu müssen. Die Laufzeitregeln erläutern dies und verlangen, ursprüngliche Werte für Aktualisierungen beizubehalten. Gruppierte und vollständig aggregierte Abfragen fordern keine zusätzlichen Systemspalten an.
 
 **Beispiel zum Erstellen.**
 
@@ -486,7 +515,9 @@ Die Liste wird vor dem Lesen gegen den Alias des aufgelösten Hauptobjekts gepr�
 
 **Laufzeitregeln und Grenzen.** Das aufgelöste Objekt muss vor dem Schreiben zu `allowed_objects` passen. Nur direkte schreibbare Attribute (und die UID zur Zeilenidentifikation) werden unterstützt; Relationspfade, Formeln, Konstanten, aggregierte Spalten, verschachtelte Sheets und filterbasierte Aktualisierungen werden abgelehnt. Schreiben Sie verbundene Objekte durch separate Aufrufe für ausdrücklich erlaubte Ziele. Aktualisierungen verlangen die UID-Spalte des Objekts und eine einzelne, nicht leere UID in jeder Zeile; UID-Listen mit dem konfigurierten Trennzeichen des Attributs werden abgelehnt. Das Tool ruft `dataCreate(false)` oder `dataUpdate(false)` auf: Erstellen aktualisiert keine vorhandenen Datensätze und Aktualisieren erstellt keine fehlenden Datensätze. Reguläre DataSheet-Validierung, Transaktionen und Behaviors bleiben aktiv. Es gibt keine Pagination oder Zeilenobergrenze wie beim Lesen.
 
-**Ergebnis.** Ein Markdown-kompatibler String nennt Operation, Anzahl betroffener Zeilen und Objektalias, beispielsweise `Updated 1 row(s) in "my.App.PRODUCT".` Ungültige Eingaben oder fehlgeschlagene Schreibvorgänge erzeugen Tool-Fehler.
+**Ergebnis.** Jede Operation liefert den regulären JSON-Export des resultierenden DataSheets mit `object_alias`, Spaltendefinitionen, Zeilenobjekten mit benannten Feldern (statt positionsbasierter Eingabezeilen) und Abfrageoptionen. Erstellen und Aktualisieren liefern das gespeicherte Sheet einschließlich darin verfügbarer generierter Werte, nicht eine Meldung mit der Anzahl betroffener Zeilen. Reguläre Exporte lassen `rows` bei leeren Sheets weg. Hinweise und Warnungen bleiben vom JSON-Wert getrennt. Ungültige Eingaben, nicht erlaubte Operationen oder fehlgeschlagene Datenzugriffe erzeugen Tool-Fehler.
+
+**Konfliktprüfung beim Aktualisieren.** Bei aktivierten Aktualisierungen hängen nicht aggregierte Lesevorgänge objektspezifische Aktualisierungsanforderungen aus `DataSheetWriteRules` im Ergebnisanhang an, getrennt vom JSON-Wert. Aktivierte Timestamping-Behaviors mit Konfliktprüfung verlangen ihr konfiguriertes Änderungszeit-Attribut (nicht zwingend `MODIFIED_ON`); deaktivierte Behaviors oder Konfliktprüfungen fügen keine Anforderungen hinzu. Lesen Sie jede Zielzeile einschließlich UID und Nebenläufigkeitsfeldern und geben Sie die ursprünglichen Zeitstempel unverändert in den positionsbasierten Aktualisierungszeilen zurück, auch bei schreibgeschützten Feldern. Fehlende Spalten erzeugen vor dem Schreiben einen Fehler mit Korrekturhinweis. Erfinden Sie keine Zeitstempel, verwenden Sie nicht die aktuelle Zeit und laden Sie unmittelbar vor dem Speichern keine neuen Zeitstempel, um die Konfliktprüfung zu umgehen. Lesen und prüfen Sie bei einem Konflikt die geplanten Änderungen erneut. Beim Erstellen ist kein vorheriger Zeitstempel erforderlich. Reine Leseinstanzen sowie gruppierte oder vollständig aggregierte Ergebnisse enthalten keine Schreibanforderungen; `ModelObjectInfoTool` bleibt auf Objektmetadaten beschränkt.
 
 ## `ModelObjectSearchTool`
 
