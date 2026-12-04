@@ -131,8 +131,11 @@ class ToolCallMessage extends OutputMessage implements AiToolCallMessageInterfac
         }
         $text .= '> **' . count($this->calls) . "** tool calls:\n";
         foreach ($this->calls as $index => $call) {
-            $text .= '> ' . ($index + 1) . '. ' . MarkdownDataType::escapeCodeInline(ToolCallDiagnostics::summarizeCall($call))
-                . (isset($missing[$index + 1]) ? ' — **Result not recorded**' : '') . "\n";
+            $alias = $call->getToolAlias();
+            $text .= '> ' . ($index + 1) . '. '
+                . MarkdownDataType::escapeCodeInline(ToolCallDiagnostics::summarizeCall($call))
+                . ($alias !== null && $alias !== '' ? ' - ' . MarkdownDataType::escapeString($alias) : '')
+                . (isset($missing[$index + 1]) ? ' - **Result not recorded**' : '') . "\n";
         }
         $text .= "\n";
         foreach ($this->calls as $index => $call) {
