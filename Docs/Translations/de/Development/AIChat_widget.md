@@ -6,6 +6,8 @@ Mit dem Widget `AIChat` können Benutzer direkt auf einer Seite oder in einem Di
 
 Mit `intro_message` zeigen Sie zu Beginn jeder neuen Unterhaltung Markdown als einfaches Blockzitat ohne Hinweis-Titel an.
 
+Die Kopierbuttons an Codeblöcken werden vom Markian Viewer bereitgestellt; der Chat fügt keine eigenen Buttons hinzu.
+
 ## Integration in Fassaden
 
 Ein mit `attribute_alias` gebundenes Attribut liefert Kontext für Prompts; der Chat bearbeitet es nicht. Auch bei einem nicht editierbaren Kontextattribut können Nachrichten gesendet werden. Setzen Sie `disabled: true` oder `readonly: true` am `AIChat`-Widget, um den Chat auszugrauen und das Senden zu verhindern. Wenn Sie einen Container ausdrücklich deaktivieren, werden auch seine untergeordneten Widgets deaktiviert, einschließlich AIChat.
@@ -63,6 +65,12 @@ Die Beschriftungen und Tooltips der integrierten Buttons in der Symbolleiste und
 In PHP liefern `getButtonToStartNewConversation()`, `getButtonToContinueConversation()` und `getButtonToRateConversation()` dieselben Button-Instanzen, die auch die Symbolleiste verwendet. Der Aufruf eines Getters fügt den Button nicht zur Symbolleiste hinzu; dafür gelten weiterhin die UXON-Einstellungen.
 
 ## Eine gespeicherte Unterhaltung fortsetzen
+
+Erreicht ein Agent sein konfiguriertes [Denkzeit-Limit](../AI/Agents/index.md#maximale-denkzeit),
+zeigt der Chat eine übersetzte Timeout-Meldung mit der Aufforderung, **`continue`** einzugeben.
+Die Timeout-Antwort enthält auch beim ersten Prompt die gespeicherte Konversations-UID.
+Das Widget übernimmt UIDs aus Fehlerantworten ebenso wie aus erfolgreichen Antworten, damit
+die nächste Nachricht in derselben Unterhaltung bleibt.
 
 **Chat laden** zeigt Ihre gespeicherten Unterhaltungen mit dem ausgewählten Agenten in einer responsiven Tabelle mit Seitennavigation. Die Tabelle zeigt Startzeit, Titel und Nachrichtenanzahl, neueste Chats zuerst. Sie können nach Titel oder Datumsbereich filtern. Wählen Sie eine Zeile aus und klicken Sie auf **Chat laden**, um den Verlauf zu laden. Die Auswahl schließt sich sofort und der Chat zeigt während des Ladens eine Ladeanzeige. Unterhaltungen mit einer anderen Agentenversion werden angezeigt, können aber nicht fortgesetzt werden. Schlägt das Laden fehl, zeigt der Chat einen Fehler an. Wählen Sie dann eine Unterhaltung aus oder starten Sie eine neue, um wieder Nachrichten zu senden.
 

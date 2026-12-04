@@ -526,7 +526,7 @@ JS;
     }
 
     /**
-     * Initializes the chat history, reset control and code copy buttons.
+     * Initializes the chat history and conversation controls.
      *
      * @return string
      */
@@ -635,7 +635,7 @@ JS;
                     if (message.errorMessage && !message.error) {
                         message.error = message.errorMessage;
                     }
-                    if (!message.error && message.conversation) {
+                    if (message.conversation) {
                         conversationId = message.conversation;
                     }
                     return [message, ...(Array.isArray(message.additionalMessages) ? message.additionalMessages : [])];
@@ -655,7 +655,6 @@ JS;
                     }
                     replacement.exfSubmitDisabled = chat.exfSubmitDisabled;
                     $(replacement).data('exf-value', $(chat).data('exf-value'));
-                    chat.copyObserver?.disconnect();
                     initChat(replacement, nextAgent, messages, uid);
                     activeChat = replacement;
                     chat.replaceWith(replacement);
@@ -725,141 +724,6 @@ JS;
                     get: () => chat === activeChat ? conversationId : activeChat.conversationId,
                     set: (uid) => { chat.setConversationId(uid); }
                 });
-                initPreCopyObserver(chat);
-            }
-            
-            function addCopyButtonsToPre(root) {
-                if (!root || !root.querySelectorAll) {
-                    return;
-                }
-            
-                root.querySelectorAll('pre').forEach((pre) => {
-                    // Markian may still replace the source block with highlighted code or a diagram.
-                    if (pre.dataset.copyButtonInitialized === 'true' || pre.closest('exf-ai-markdown[data-rendering]')) {
-                        return;
-                    }
-                    pre.dataset.copyButtonInitialized = 'true';
-            
-                    const parent = pre.parentNode;
-                    if (!parent) {
-                        return;
-                    }
-                    
-                    pre.style.marginTop = '2px';
-            
-                    const wrapper = document.createElement('div');
-                    wrapper.style.display = 'flex';
-                    wrapper.style.flexDirection = 'column';
-                    wrapper.style.alignItems = 'stretch';
-                    wrapper.style.gap = '6px';
-                    wrapper.style.margin = '8px 0';
-            
-                    const toolbar = document.createElement('div');
-                    toolbar.style.display = 'flex';
-                    toolbar.style.justifyContent = 'flex-end';
-                    toolbar.style.alignItems = 'center';
-            
-                    const button = document.createElement('button');
-                    button.type = 'button';
-                    button.textContent = 'Copy';
-                    button.setAttribute('aria-label', 'Code kopieren');
-                    button.style.display = 'inline-flex';
-                    button.style.alignItems = 'center';
-                    button.style.justifyContent = 'center';
-                    button.style.height = '28px';
-                    button.style.padding = '0 12px';
-                    button.style.fontSize = '12px';
-                    button.style.fontWeight = '500';
-                    button.style.lineHeight = '1';
-                    //button.style.boxShadow = '2px 2px 4px rgba(0,0,0,0.35)';
-                    button.style.borderRadius = '8px';
-                    button.style.cursor = 'pointer';
-                    button.style.background = '#111';
-                    button.style.color = '#fff';
-                    //button.style.boxShadow = '0 2px 8px rgba(0,0,0,0.35)';
-                    button.style.border = 'none';
-                    button.style.outline = 'none';
-                    button.style.backgroundClip = 'padding-box';
-                    wrapper.style.gap = '0px';
-                    toolbar.style.marginBottom = '2px';
-                    
-                    button.addEventListener('mouseenter', () => {
-                        button.style.background = '#1b1b1b';
-                    });
-            
-                    button.addEventListener('mouseleave', () => {
-                        button.style.background = '#111';
-                    });
-            
-                    button.addEventListener('click', async () => {
-                        const codeEl = pre.querySelector('code');
-                        const textToCopy = codeEl ? codeEl.innerText : pre.innerText.trim();
-            
-                        try {
-                            await navigator.clipboard.writeText(textToCopy);
-                            const originalText = button.textContent;
-                            button.textContent = 'Copied';
-                            setTimeout(() => {
-                                button.textContent = originalText;
-                            }, 1500);
-                        } catch (error) {
-                            console.error('Copy failed', error);
-                            button.textContent = 'Error';
-                            setTimeout(() => {
-                                button.textContent = 'Copy';
-                            }, 1500);
-                        }
-                    });
-            
-                    toolbar.appendChild(button);
-            
-                    parent.insertBefore(wrapper, pre);
-                    wrapper.appendChild(toolbar);
-                    wrapper.appendChild(pre);
-                });
-            }
-            
-            function initPreCopyObserver(chatEl) {
-                if (!chatEl || chatEl.copyObserverInitDone) {
-                    return;
-                }
-            
-                const tryAttachObserver = () => {
-                    const root = chatEl.shadowRoot;
-                    if (!root) {
-                        return false;
-                    }
-            
-                    addCopyButtonsToPre(root);
-            
-                    const observer = new MutationObserver(() => {
-                        addCopyButtonsToPre(root);
-                    });
-            
-                    observer.observe(root, {
-                        childList: true,
-                        subtree: true,
-                        attributes: true,
-                        attributeFilter: ['data-rendering']
-                    });
-            
-                    chatEl.copyObserverInitDone = true;
-                    chatEl.copyObserver = observer;
-                    return true;
-                };
-            
-                if (tryAttachObserver()) {
-                    return;
-                }
-            
-                const waitForShadowRoot = () => {
-                    if (tryAttachObserver()) {
-                        return;
-                    }
-                    if (chatEl.isConnected) setTimeout(waitForShadowRoot, 100);
-                };
-            
-                waitForShadowRoot();
             }
             
             const initConnectedChat = () => {

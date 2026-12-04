@@ -12,6 +12,8 @@ Our chat widget should use the space available to it efficiently. We decreased p
 
 Since most facades use the Markian Viewer to render markdown, the `AIChat` widget also uses it. This ensures, markdown rendered there looks similar to that in `Markdown` widgets and in `DocsFacade`.
 
+Code-block copy buttons are provided by Markian Viewer; the chat does not add separate buttons.
+
 ## Facade integration
 
 An attribute bound with `attribute_alias` supplies context for prompts; the chat does not edit it. A non-editable context attribute does not disable sending. Set `disabled: true` or `readonly: true` on `AIChat` to gray it out and prevent sending. Explicitly disabling a container also disables its child widgets, including AIChat.
@@ -64,6 +66,11 @@ The built-in toolbar and conversation picker buttons use the session language fo
 In PHP, `getButtonToStartNewConversation()`, `getButtonToContinueConversation()`, and `getButtonToRateConversation()` return the same button instances used by the toolbar. Calling a getter does not add the button to the toolbar; the UXON flags still control automatic inclusion.
 
 ## Resume a saved conversation
+
+When an agent reaches its configured [thinking-time limit](../AI/Agents/index.md#maximum-thinking-time),
+the chat shows a translated timeout message asking the user to type **`continue`**. The timeout
+response includes the saved conversation UID, even for the first prompt. The widget retains UIDs
+from error responses as well as successful replies, so the next message stays in the same conversation.
 
 **Load chat** lists your saved chats with the selected agent in a responsive, paginated table. It shows the start time, title and message count, newest chats first. You can filter by title or date range. Select a row and click **Load chat** to start loading it. The picker closes immediately, and the chat shows a spinner while it loads the transcript. Conversations saved with another agent version are listed but cannot be continued. If loading fails, the chat reports the error and blocks sending until you choose a conversation or start a new one.
 
