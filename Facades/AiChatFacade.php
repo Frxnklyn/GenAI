@@ -10,6 +10,12 @@ use axenox\GenAI\Exceptions\AiConversationAgentVersionMismatchError;
 use axenox\GenAI\Exceptions\AiPromptError;
 use axenox\GenAI\Facades\Middleware\FormDataMiddleware;
 use axenox\GenAI\Interfaces\AiPromptInterface;
+use axenox\GenAI\Interfaces\AiAgentInterface;
+use axenox\GenAI\Interfaces\AiResponseInterface;
+use axenox\GenAI\Events\OnBeforeAiToolCallEvent;
+use axenox\GenAI\Events\OnAiToolCallEvent;
+use exface\Core\CommonLogic\DataSheets\CrudCounter;
+use exface\Core\Factories\MetaObjectEffectFactory;
 use axenox\GenAI\Interfaces\AiMessageInterface;
 use exface\Core\CommonLogic\Filesystem\InMemoryFile;
 use Psr\Http\Message\UploadedFileInterface;
@@ -31,6 +37,7 @@ use GuzzleHttp\Psr7\Response;
 use exface\Core\DataTypes\StringDataType;
 use exface\Core\DataTypes\UUIDDataType;
 use exface\Core\Interfaces\Exceptions\ExceptionInterface;
+use exface\Core\Interfaces\Events\EventManagerInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -54,6 +61,10 @@ use Psr\Http\Server\RequestHandlerInterface;
  * 
  * ```
  * 
+ * Prompt responses include `effects` for local DataSheet writes observed during tool execution.
+ * Effects contain `effected_object` and `handles_changes: false`, not action-specific properties.
+ * Tracking is best-effort and does not account for transaction rollback.
+ *
  * @author Andrej Kabachnik
  *
  */
@@ -88,6 +99,7 @@ class AiChatFacade extends AbstractHttpFacade
         foreach ($this->flattenUploadedFiles($request->getUploadedFiles()) as $file) {
             $inMemoryFiles[] = new InMemoryFile($file->getStream()->getContents(), $file->getClientFilename(), $file->getClientMediaType());
         }
+        $effects = [];
         try{
             $prompt = $request->getAttribute(self::REQUEST_ATTR_TASK);
             if(!$prompt instanceof AiPromptInterface){
@@ -95,14 +107,14 @@ class AiChatFacade extends AbstractHttpFacade
             }
             $prompt->setFiles($inMemoryFiles);
             $agent = $this->findAgent($agentSelector);
-            $response = $agent->handle($prompt);
+            $response = $this->handlePromptWithEffects($agent, $prompt, $effects);
         // Do the routing here
             switch (true) {     
                 case $route === 'completions':
 
                     $responseCode = 200;
                     $headers['content-type'] = 'application/json';
-                    $body = json_encode($response->toArray(), JSON_UNESCAPED_UNICODE);
+                    $body = json_encode(array_merge($response->toArray(), ['effects' => $effects]), JSON_UNESCAPED_UNICODE);
                     break;
                 // Deepchat format - see https://deepchat.dev/docs/connect#Response
                 case $route === 'deepchat':
@@ -112,7 +124,8 @@ class AiChatFacade extends AbstractHttpFacade
                     $body = json_encode([
                             'text' => $response->getMessage(),
                             'conversation'=> $response->getConversationId(),
-                            'additionalMessages' => $response->getStatusMessages()
+                            'additionalMessages' => $response->getStatusMessages(),
+                            'effects' => $effects
                         ]
                         , JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR
                     );
@@ -127,8 +140,104 @@ class AiChatFacade extends AbstractHttpFacade
                 $e = new InternalError($e->getMessage(), null, $e);
             }
             $this->getWorkbench()->getLogger()->logException($e);
-            return $this->createResponseFromError($e, $request);
+            $errorResponse = $this->createResponseFromError($e, $request);
+            if ($route === 'deepchat') {
+                $this->runEffectTracking(function () use (&$errorResponse, $effects) : void {
+                    $data = json_decode((string) $errorResponse->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                    $data['effects'] = $effects;
+                    $errorResponse = $errorResponse->withBody(Utils::streamFor(
+                        json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)
+                    ));
+                });
+            }
+            return $errorResponse;
         } 
+    }
+
+    /**
+     * Observes only tool execution, including nested calls, and preserves effects when agent handling fails.
+     *
+     * Conversation persistence outside tools is deliberately excluded. Every instrumentation step is
+     * isolated from the agent, and all listeners are removed in finally.
+     *
+     * @param array<array{effected_object: string, handles_changes: false}> $effects
+     * @param AiAgentInterface $agent
+     * @param AiPromptInterface $prompt
+     * @return AiResponseInterface
+     */
+    protected function handlePromptWithEffects(AiAgentInterface $agent, AiPromptInterface $prompt, array &$effects) : AiResponseInterface
+    {
+        $counter = null;
+        $depth = 0;
+        $after = function () use (&$counter, &$depth) : void {
+            if ($depth > 0 && --$depth === 0 && $counter !== null) {
+                $this->runEffectTracking(static function () use ($counter) : void {
+                    $counter->stop();
+                });
+            }
+        };
+        $before = function () use (&$counter, &$depth) : void {
+            if ($depth++ === 0 && $counter !== null) {
+                $this->runEffectTracking(static function () use ($counter) : void {
+                    $counter->start([], false, [CrudCounter::COUNT_READS], true);
+                });
+            }
+        };
+        $listeners = [
+            OnBeforeAiToolCallEvent::getEventName() => $before,
+            OnAiToolCallEvent::getEventName() => $after,
+        ];
+        try {
+            $this->runEffectTracking(function () use (&$counter, $listeners) : void {
+                $counter = new CrudCounter($this->getWorkbench());
+                foreach ($listeners as $name => $listener) {
+                    $this->getWorkbench()->eventManager()->addListener(
+                        $name, $listener, (int) EventManagerInterface::PRIORITY_MAX
+                    );
+                }
+            });
+            return $agent->handle($prompt);
+        } finally {
+            foreach ($listeners as $name => $listener) {
+                $this->runEffectTracking(function () use ($name, $listener) : void {
+                    $this->getWorkbench()->eventManager()->removeListener($name, $listener);
+                });
+            }
+            if ($counter !== null) {
+                $this->runEffectTracking(static function () use ($counter) : void {
+                    $counter->stop();
+                });
+                $this->runEffectTracking(function () use ($counter, &$effects) : void {
+                    foreach ($counter->getChangedObjects() as $object) {
+                        $this->runEffectTracking(static function () use ($object, &$effects) : void {
+                            $effects[] = MetaObjectEffectFactory::createForEffectedObject($object, null, false)
+                                ->exportUxonObject()->toArray();
+                        });
+                    }
+                });
+            }
+        }
+    }
+
+    /**
+     * Logs best-effort refresh tracking failures without replacing a conversation response or error.
+     *
+     * @param callable $operation
+     * @return void
+     */
+    private function runEffectTracking(callable $operation) : void
+    {
+        try {
+            $operation();
+        } catch (\Throwable $error) {
+            try {
+                $this->getWorkbench()->getLogger()->logException(
+                    new InternalError('Could not collect AI chat refresh effects: ' . $error->getMessage(), null, $error)
+                );
+            } catch (\Throwable $loggingError) {
+                error_log('AIChat effects: ' . $error->getMessage() . '; logging failed: ' . $loggingError->getMessage());
+            }
+        }
     }
 
     /**

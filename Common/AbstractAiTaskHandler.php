@@ -89,12 +89,18 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
     /**
      * {@inheritDoc}
      * @see AiTaskHandlerInterface::callTool()
+     *
+     * After-event listeners receive the result and execution exception even when before-listeners or
+     * invocation fail. Rejected tools/arguments do not start the event lifecycle. After-listener
+     * failures remain operational errors and cannot replace the invocation result.
      */
     public function callTool(TaskInterface $task, AiToolCallInterface $call) : AiToolResultInterface
     {
         $this->toolOperationalErrors = [];
         $started = hrtime(true);
         $tool = null;
+        $toolCallStarted = false;
+        $exception = null;
         try {
             foreach ($this->getTools() as $candidate) {
                 if ($candidate->getName() === $call->getToolName()) {
@@ -108,6 +114,7 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
                 $result = (new AiToolResultString($this->workbench, '', null, [], [$warning]))
                     ->setFailed(true)->setDurationMs((hrtime(true) - $started) / 1000000);
                 $this->toolOperationalErrors = $result->getOperationalErrors();
+                // Return on error - we did not fire the OnBeforeAiToolCall event yet
                 return $result;
             }
             try {
@@ -118,9 +125,15 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
                 $result = (new AiToolResultString($this->workbench, '', null, [], [$warning]))
                     ->setFailed(true)->setDurationMs((hrtime(true) - $started) / 1000000);
                 $this->toolOperationalErrors = $result->getOperationalErrors();
+                // Return on error - we did not fire the OnBeforeAiToolCall event yet
                 return $result;
             }
             $call->setExecutionArguments($arguments);
+            // Remember, that we really started the call. If this line is not reached for some
+            // reason, we will not need the OnAiToolCallEvent further down the lines.
+            $toolCallStarted = true;
+            // Fire the OnBeforeAiToolCall event right before invokation. 
+            // From now on, we should not leave the method without firing an OnAiToolCallEvent.
             $this->workbench->eventManager()->dispatch(new OnBeforeAiToolCallEvent($tool));
             $result = $tool->invoke($this, $task, $arguments);
         } catch (\Throwable $error) {
@@ -132,14 +145,20 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
             if ($error instanceof AiToolCriticalError) {
                 $error->setToolCall($call);
             }
+            $exception = $error;
             $result = (new AiToolResultString($this->workbench, '', null, [], [$error]))->setFailed(true);
+            // DO NOT RETURN here - finalization is still needed!
         }
+        
+        // Finalize tool call
         $this->toolOperationalErrors = array_merge($this->toolOperationalErrors, $result->getOperationalErrors());
         $result->setDurationMs((hrtime(true) - $started) / 1000000);
-        try {
-            $this->workbench->eventManager()->dispatch(new OnAiToolCallEvent($result, $result->getDurationMs()));
-        } catch (\Throwable $error) {
-            $this->toolOperationalErrors[] = $error;
+        if ($toolCallStarted) {
+            try {
+                $this->workbench->eventManager()->dispatch(new OnAiToolCallEvent($result, $result->getDurationMs(), $exception));
+            } catch (\Throwable $error) {
+                $this->toolOperationalErrors[] = $error;
+            }
         }
         return $result;
     }

@@ -23,6 +23,8 @@ use exface\Core\Interfaces\Actions\ActionInterface;
  * Set `agent_alias` to choose the agent. Place the chat in a split panel to
  * show it alongside other widgets; the chat follows the width of its pane.
  * The toolbar offers New conversation and Rate by default.
+ * Local data writes by tools automatically refresh affected widgets using the standard action-effect
+ * mechanism. Pending UI edits are not treated as saved by the agent.
  *
  * ```json
  * {
@@ -536,6 +538,9 @@ JS;
         }
         $chatId = json_encode($this->getIdOfDeepChat());
         $agentSelector = json_encode($this->getAgentAlias(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $widgetId = json_encode($this->getId(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $pageAlias = json_encode($this->getPage()->getAliasWithNamespace(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
+        $actionPerformed = \exface\Core\Facades\AbstractAjaxFacade\Elements\AbstractJqueryElement::EVENT_NAME_ACTIONPERFORMED;
         $chatUrl = json_encode($this->getChatEndpointPath(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
         $introMessage = json_encode($this->getIntroMessage(), JSON_HEX_TAG | JSON_THROW_ON_ERROR);
         $loadError = json_encode(
@@ -612,6 +617,21 @@ JS;
                     return requestDetails;
                 };
                 chat.responseInterceptor = (message) => {
+                    try {
+                        const aEffects = Array.isArray(message.effects) ? message.effects : [];
+                        if (aEffects.length > 0) {
+                            $(document).trigger('{$actionPerformed}', [{
+                                trigger_widget_id: {$widgetId},
+                                page_alias: {$pageAlias},
+                                effects: aEffects,
+                                refresh_widgets: [],
+                                refresh_not_widgets: [],
+                                reset_widgets: []
+                            }]);
+                        }
+                    } catch (oError) {
+                        console.error('Could not apply AIChat refresh effects', oError);
+                    }
                     if (message.errorMessage && !message.error) {
                         message.error = message.errorMessage;
                     }
@@ -1095,7 +1115,7 @@ JS;
         $text = $this->introMessage;
         if (trim($text) !== '') {
             $lines = preg_split('/\r\n|\r|\n/', $text);
-            $text = "> [!NOTE]\n>\n> " . implode("\n> ", $lines);
+            $text = "> " . implode("\n> ", $lines);
         }
         return json_encode(['text' => $text], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }

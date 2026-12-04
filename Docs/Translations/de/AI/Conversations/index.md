@@ -47,10 +47,23 @@ Tool-Nachrichten zeigen eine nummerierte Zusammenfassung, eine Ueberschrift und 
 Argumentblock pro Aufruf sowie das durch eine horizontale Linie getrennte Ergebnis.
 Markdown- und HTML-Ergebnisse behalten ihre Formatierung (einschliesslich Tabellen);
 einleitendes YAML-Frontmatter erscheint als zitierter Codeblock statt als Ueberschrift.
-Klartext und Code erscheinen in Codebloecken. Die Designer-Vorschau ist auf 16.000 Zeichen
-mit einem ausdruecklichen Kuerzungshinweis begrenzt. Vollstaendige Ergebnisse bleiben in
+Klartext und Code erscheinen in Codebloecken. Die Designer-Vorschau ist insgesamt auf 16.000 Zeichen
+begrenzt. Der Platz wird auf die Antwortvorschauen verteilt; kurze Antworten lassen mehr Platz
+fuer laengere. Jede gekuerzte Vorschau zeigt einen ausdruecklichen Kuerzungshinweis.
+Alle Aufruf-Ueberschriften bleiben zur Navigation erhalten. Ueberschreiten bereits die
+Zusammenfassung und Ueberschriften das Limit, verweist ein Hinweis stattdessen auf
+**Individual tool calls**. Vollstaendige Ergebnisse bleiben in den einzelnen Tool-Logs,
 den Nachrichtendaten und im Modellkontext erhalten. Die Formatierung gilt fuer neu
 gespeicherte Nachrichten; vorhandene Log-Eintraege werden nicht umgeschrieben.
+
+Gekuerzte Vorschauen mit rohem HTML erscheinen als Code, damit nachfolgende Abschnitte
+erreichbar bleiben.
+
+Die nummerierte Zusammenfassung zeigt zuerst den aufgerufenen Namen und die Argumente,
+danach den gespeicherten Tool-Alias als Link zur Antwortvorschau dieses Aufrufs. Zum Beispiel:
+`ReadVendorFile(axenox/example/README.md, 200, 1)` - axenox.GenAI.FileReadTool.
+Ist kein Alias gespeichert, erscheint stattdessen ein Link **View result**.
+Markian folgt diesen Links innerhalb der aktuellen Nachricht.
 
 Die nächste Sequenznummer gehört zum Zustand der Conversation. Ihr interner Wert beginnt mit `null`. `getSequenceNumber()` lädt beim ersten Zugriff die höchste persistierte `SEQUENCE_NUMBER` und liefert deren Nachfolger; spätere Zugriffe verwenden den gecachten Wert. Beim Speichern liefert `incrementSequenceNumber()` die aktuelle Nummer und erhöht anschließend den lokalen Zähler. Die Factory muss die Sequenz daher weder laden noch an den Konstruktor übergeben.
 

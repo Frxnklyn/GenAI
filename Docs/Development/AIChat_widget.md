@@ -6,7 +6,7 @@ The app includes a special chat widget called `AIChat`. It is facade agnostic ch
 
 ## Look & feel
 
-Set `intro_message` to show a Markdown note at the start of each new conversation.
+Set `intro_message` to show Markdown in a plain blockquote, without a callout label, at the start of each new conversation.
 
 Our chat widget should use the space available to it efficiently. We decreased padding and increased the width of speech bubbles. In fact, agent answers are no bubbles at all - they appear as regular text (similar to the chat in VS code) - only user messages are styled as bubbles.
 
@@ -17,6 +17,41 @@ Since most facades use the Markian Viewer to render markdown, the `AIChat` widge
 An attribute bound with `attribute_alias` supplies context for prompts; the chat does not edit it. A non-editable context attribute does not disable sending. Set `disabled: true` or `readonly: true` on `AIChat` to gray it out and prevent sending. Explicitly disabling a container also disables its child widgets, including AIChat.
 
 The widget is supposed to work with any facade based on the AbstractAjaxFacade using the `InputCustom` widget as base. Facades may include some special styling for `AIChat` (it is an optional widget, that may explicitly support), but the widget itself must not have facade specific features.
+
+## Automatic data refresh
+
+When a tool creates, updates or deletes local DataSheet data, the chat emits the standard
+`actionperformed` event once when the reply arrives. Existing refresh listeners reload widgets
+affected by those objects, including related objects used by their data. Widget auto-refresh settings
+and existing unsaved-change protections still apply; the agent does not mark pending UI edits as saved.
+
+Both prompt response formats include an `effects` array, for example
+`[{"name":"","effected_object":"my.App.ORDER","handles_changes":false}]`. The name is always included,
+even when empty. The widget adds its page and widget
+identity and empty `refresh_widgets`, `refresh_not_widgets` and `reset_widgets` arrays to the event.
+There is no `action_alias`.
+
+The facade creates Core `MetaObjectEffect` instances for the collected objects and uses their
+`exportUxonObject()` output. Object effects and action effects share this serialization; the chat does
+not maintain a separate copy of the effect schema. Object effects require no action instance.
+
+Objects are deduplicated across tool calls, including nested calls and writes from behaviors.
+Conversation storage outside tool calls and read-only operations do not trigger refreshes. Observed
+writes still produce effects if a later tool or the final reply fails. Transaction rollback is not
+tracked, so an unnecessary refresh is possible. Remote writes that bypass local DataSheets cannot be
+detected. Tracking and event-dispatch failures are logged and do not prevent displaying the reply.
+
+The facade starts Core's `CrudCounter` from `OnBeforeAiToolCallEvent` and stops it from
+`OnAiToolCallEvent`, using high-priority listeners for both. The after-event is dispatched even when
+a before-listener or tool throws. It exposes the caught execution exception through `getException()`;
+`isError()` is also true for failed results returned without throwing. The result and measured
+duration remain available on failure. Unknown tools and invalid arguments are rejected before either
+event, so they do not start or close a tracking scope.
+
+Cleanup runs regardless of `isError()`: failed tools may already have written data. Only the outermost
+nested tool scope starts and stops the counter; request-level `finally` cleanup is a final safeguard.
+Standard event dispatch stops if a listener throws. A listener that runs before tracking cleanup and
+throws can therefore extend observation until request cleanup, causing an extra refresh.
 
 ## Conversation toolbar
 

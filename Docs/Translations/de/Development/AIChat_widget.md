@@ -4,13 +4,53 @@
 
 Mit dem Widget `AIChat` können Benutzer direkt auf einer Seite oder in einem Dialog mit einem KI-Agenten chatten. Das Widget basiert auf Deep Chat und verwendet Markian zur Darstellung von Markdown. Benutzernachrichten erscheinen in Sprechblasen, Antworten des Agenten als normaler Text.
 
-Mit `intro_message` zeigen Sie zu Beginn jeder neuen Unterhaltung einen Markdown-Hinweis an.
+Mit `intro_message` zeigen Sie zu Beginn jeder neuen Unterhaltung Markdown als einfaches Blockzitat ohne Hinweis-Titel an.
 
 ## Integration in Fassaden
 
 Ein mit `attribute_alias` gebundenes Attribut liefert Kontext für Prompts; der Chat bearbeitet es nicht. Auch bei einem nicht editierbaren Kontextattribut können Nachrichten gesendet werden. Setzen Sie `disabled: true` oder `readonly: true` am `AIChat`-Widget, um den Chat auszugrauen und das Senden zu verhindern. Wenn Sie einen Container ausdrücklich deaktivieren, werden auch seine untergeordneten Widgets deaktiviert, einschließlich AIChat.
 
 Das Widget basiert auf `InputCustom` und enthält keine fassadenspezifischen Bedienelemente. Die Fassade rendert die Symbolleiste mit ihren Standard-Buttons.
+
+## Automatische Datenaktualisierung
+
+Wenn ein Werkzeug lokale DataSheet-Daten erstellt, aktualisiert oder löscht, sendet der Chat beim
+Eintreffen der Antwort einmal das Standardereignis `actionperformed`. Bestehende Aktualisierungs-
+Listener laden Widgets neu, die diese Objekte oder betroffene verknüpfte Objekte verwenden.
+Die Einstellungen zur automatischen Aktualisierung und der bestehende Schutz ungespeicherter
+Änderungen gelten weiterhin; der Agent behandelt ausstehende UI-Änderungen nicht als gespeichert.
+
+Beide Antwortformate enthalten ein Array `effects`, zum Beispiel
+`[{"name":"","effected_object":"my.App.ORDER","handles_changes":false}]`. Der Name ist immer
+enthalten, auch wenn er leer ist. Das Widget ergänzt seine Seiten-
+und Widget-Kennung sowie leere Arrays `refresh_widgets`, `refresh_not_widgets` und `reset_widgets`.
+Ein `action_alias` ist nicht enthalten.
+
+Die Fassade erstellt für die erfassten Objekte `MetaObjectEffect`-Instanzen aus Core und verwendet
+deren Ausgabe von `exportUxonObject()`. Objekt- und Aktionseffekte teilen diese Serialisierung; der
+Chat pflegt keine eigene Kopie des Effektschemas. Objekteffekte benötigen keine Aktionsinstanz.
+
+Objekte werden über alle Werkzeugaufrufe hinweg dedupliziert, einschließlich verschachtelter Aufrufe
+und Schreibvorgänge aus Behaviors. Das Speichern der Unterhaltung außerhalb von Werkzeugaufrufen
+und reine Lesevorgänge lösen keine Aktualisierung aus. Beobachtete Schreibvorgänge erzeugen auch
+dann Effekte, wenn ein späteres Werkzeug oder die abschließende Antwort fehlschlägt.
+Transaktions-Rollbacks werden nicht verfolgt; dadurch ist eine unnötige Aktualisierung möglich.
+Remote-Schreibvorgänge ohne lokale DataSheets können nicht erkannt werden. Fehler beim Tracking
+und beim Auslösen des Ereignisses werden protokolliert und verhindern nicht die Anzeige der Antwort.
+
+Die Fassade startet den `CrudCounter` aus Core über `OnBeforeAiToolCallEvent` und stoppt ihn über
+`OnAiToolCallEvent`, jeweils mit hoch priorisierten Listenern. Das Nachher-Ereignis wird auch dann
+ausgelöst, wenn ein Vorher-Listener oder das Werkzeug eine Ausnahme wirft. `getException()` liefert
+die abgefangene Ausführungsausnahme; `isError()` ist auch bei fehlgeschlagenen Ergebnissen ohne
+geworfene Ausnahme wahr. Ergebnis und gemessene Dauer bleiben im Fehlerfall verfügbar. Unbekannte
+Werkzeuge und ungültige Argumente werden vor beiden Ereignissen abgewiesen und öffnen oder schließen
+deshalb keinen Tracking-Bereich.
+
+Das Aufräumen erfolgt unabhängig von `isError()`, da fehlgeschlagene Werkzeuge bereits Daten
+geschrieben haben können. Nur der äußerste verschachtelte Werkzeugaufruf startet und stoppt den
+Zähler; `finally` am Anfrageende dient als letzte Absicherung. Der normale Ereignisversand endet,
+sobald ein Listener eine Ausnahme wirft. Ein früher ausgeführter, fehlerhafter Listener kann das
+Tracking deshalb bis zum Anfrageende verlängern und eine zusätzliche Aktualisierung verursachen.
 
 ## Symbolleiste
 

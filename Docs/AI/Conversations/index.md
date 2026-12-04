@@ -47,9 +47,20 @@ Tool-call messages show a numbered summary, a heading and argument block for eac
 its result separated by a horizontal line. Markdown and HTML results keep their formatting
 (including tables); leading YAML front matter is shown as a quoted code block rather than
 a heading. Plain text and code appear in code blocks. Designer previews are limited
-to 16,000 characters with an explicit truncation notice. Full results remain in message data
+to 16,000 characters in total. Space is shared across response previews; short responses
+leave more space for longer ones. Each shortened preview has an explicit truncation notice,
+while every call heading remains available for navigation. If the overview and headings alone
+exceed the limit, a notice directs designers to **Individual tool calls** instead.
+Shortened previews containing raw HTML are shown as code to keep later sections accessible.
+Full results remain in the individual tool logs, message data
 and in the model context. This formatting applies to newly saved messages; existing log
 entries are not rewritten.
+
+The numbered summary shows the called name and arguments first, followed by the recorded
+tool alias as a link to that call's response preview. For example:
+`ReadVendorFile(axenox/example/README.md, 200, 1)` - axenox.GenAI.FileReadTool.
+If no alias was recorded, a **View result** link is shown instead. Markian follows these links
+within the current message.
 
 The next sequence number belongs to conversation state. Its internal value starts as `null`. On first access, `getSequenceNumber()` loads the highest persisted `SEQUENCE_NUMBER` and returns its successor; later access uses the cached value. While saving, `incrementSequenceNumber()` returns the current number and then advances the local counter. The factory therefore neither loads nor passes sequence state to the constructor.
 

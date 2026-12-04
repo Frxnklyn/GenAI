@@ -59,7 +59,7 @@ final class AIChatToolbarTest extends TestCase
         self::assertStringContainsString('document.getElementById("log_chat_deepchat")', $chat->getScriptToEnable());
     }
 
-    public function testIntroRendersMultilineMarkdownAsOneNote() : void
+    public function testIntroRendersMultilineMarkdownAsOneBlockquote() : void
     {
         $chat = new AIChat(UiPageFactory::createEmpty($this->createWorkbench()));
         $getIntro = new \ReflectionMethod(AIChat::class, 'getIntroMessage');
@@ -67,7 +67,7 @@ final class AIChatToolbarTest extends TestCase
 
         $chat->importUxonObject(new UxonObject(['intro_message' => "---\r\n\r\nYou're ready.\r\n\r\n- Try **this** & see."]));
         self::assertSame(
-            ['text' => "> [!NOTE]\n>\n> ---\n> \n> You're ready.\n> \n> - Try **this** & see."],
+            ['text' => "> ---\n> \n> You're ready.\n> \n> - Try **this** & see."],
             json_decode($getIntro->invoke($chat), true, 512, JSON_THROW_ON_ERROR)
         );
     }
