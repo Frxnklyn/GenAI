@@ -187,6 +187,33 @@ Standardverbindung der App. Diese wird nicht in der Version gespeichert.
 Eine fehlende oder ungültige Standardeinstellung wird erst gemeldet, wenn eine Verbindung benötigt wird.
 Task-Handler, die kein LLM benötigen, ignorieren diese Einstellung.
 
+### Maximale Denkzeit
+
+`GenericAssistant` und seine Unterklassen erlauben standardmaessig **600 Sekunden (10 Minuten)**
+Denkzeit pro Prompt, einschliesslich Prompt-Vorbereitung, LLM-Anfragen und Tool-Aufrufen.
+Der Wert kann in `CONFIG_UXON` der Agentenversion angepasst werden:
+
+```json
+{
+  "max_thinking_time_seconds": 900
+}
+```
+
+Der Wert muss eine positive ganze Zahl sein. Ein Echtzeit-Timer startet bei der
+Prompt-Verarbeitung durch den Agenten; er wird nicht fuer jede LLM-Anfrage oder jeden Tool-Aufruf
+neu gestartet. LLM-Anfragen werden auf die verbleibende Zeit begrenzt. Ist die Zeit abgelaufen,
+wird der Fehler gespeichert und der Chat fordert zur Eingabe von **`continue`** auf.
+Die Fehlerantwort enthaelt auch bei der ersten Anfrage die Konversations-UID. Dadurch setzt die
+naechste Nachricht die gespeicherte Unterhaltung fort, statt eine neue zu beginnen.
+
+Bereits laufende Tools werden nicht unterbrochen. Fertige Ergebnisse bleiben erhalten; noch
+nicht gestartete Tools werden ausdruecklich als nicht ausgefuehrt protokolliert, damit das Modell
+sie beim Fortsetzen erneut anfordern kann. Das harte PHP-Ausfuehrungslimit enthaelt zusaetzlich
+30 Sekunden zum Speichern und Zurueckgeben der Timeout-Meldung.
+Dies ist kein Budget fuer Reasoning-Tokens des Modells. Separate Webserver- und Proxy-Timeouts
+oder ein einzelnes blockierendes Tool beziehungsweise eine Prompt-Vorbereitung, die das harte
+Limit ueberschreiten, koennen eine Anfrage weiterhin vor der Fortsetzungsmeldung beenden.
+
 ## Rolle von `CONFIG_UXON`
 
 `CONFIG_UXON` ist kein zweiter Prompt, sondern die maschinenlesbare Konfiguration des Agentenprototyps. Beim Laden einer Version wird das UXON aus `AI_AGENT_VERSION.CONFIG_UXON` gelesen. Anschließend werden Name, Alias und `INSTRUCTIONS` der Version zu diesem UXON hinzugefügt. Mit dem Ergebnis wird der konfigurierte Prototyp instanziiert.

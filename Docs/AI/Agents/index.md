@@ -171,6 +171,31 @@ an inherited connection on the selected version. Only if there is no connection 
 the app default, which is never saved on the version.
 A missing or invalid default is reported only when a connection is needed. Task handlers that do not require an LLM ignore this setting.
 
+### Maximum thinking time
+
+`GenericAssistant` and its subclasses allow **600 seconds (10 minutes)** of thinking time
+per prompt by default, including prompt preparation, LLM requests and tool calls. Override this
+in the agent version's `CONFIG_UXON`:
+
+```json
+{
+  "max_thinking_time_seconds": 900
+}
+```
+
+The value must be a positive integer. A wall-clock timer starts when the agent handles a prompt;
+it is not reset for each LLM request or tool call. LLM requests are limited to the remaining time.
+When the budget runs out, the error is saved and the chat asks the user to type **`continue`**.
+The error response includes the conversation UID, including on the first request, so the next
+message continues the saved conversation instead of starting a new one.
+
+Tools already running are not interrupted. Completed results are retained; tools not yet started
+are explicitly recorded as not executed so the model can request them again on continuation.
+PHP's hard execution limit includes an additional 30 seconds for saving and returning the timeout.
+This is not a model reasoning-token budget. Separate web-server and proxy timeouts, or a single
+blocking tool or prompt-preparation step exceeding the hard limit, can still terminate a request
+before the continuation message is delivered.
+
 ## Role of `CONFIG_UXON`
 
 `CONFIG_UXON` is not a second prompt. It is the machine-readable configuration of the agent prototype. When a version is loaded, the UXON is read from `AI_AGENT_VERSION.CONFIG_UXON`. The version's name, alias, and `INSTRUCTIONS` are then added to this UXON, which is used to instantiate the configured prototype.

@@ -1,4 +1,5 @@
 {
+    "AGENT.THINKING_TIME_REACHED": "The time limit for this request was reached. Your conversation has been saved. Type \"continue\" to carry on in this chat.",
     "WIDGET.AICHAT.NEW_CAPTION": "New chat",
     "WIDGET.AICHAT.NEW_HINT": "Start a new chat without deleting the current conversation.",
     "WIDGET.AICHAT.CONTINUE_CAPTION": "Load chat",

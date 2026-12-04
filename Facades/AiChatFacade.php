@@ -8,6 +8,7 @@ use axenox\GenAI\Exceptions\AiAgentNotFoundError;
 use axenox\GenAI\Exceptions\AiConversationNotFoundError;
 use axenox\GenAI\Exceptions\AiConversationAgentVersionMismatchError;
 use axenox\GenAI\Exceptions\AiPromptError;
+use axenox\GenAI\Exceptions\AiTimeoutError;
 use axenox\GenAI\Facades\Middleware\FormDataMiddleware;
 use axenox\GenAI\Interfaces\AiPromptInterface;
 use axenox\GenAI\Interfaces\AiAgentInterface;
@@ -368,6 +369,14 @@ class AiChatFacade extends AbstractHttpFacade
                 return $this->withChatError($response, 'Sign in to use the chat.', $exception);
             }
             $prompt = $exception instanceof AiPromptError ? $exception->getPrompt() : null;
+            if ($exception instanceof AiPromptError && $exception->getPrevious() instanceof AiTimeoutError) {
+                return $this->withChatError(
+                    $response,
+                    $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator()->translate('AGENT.THINKING_TIME_REACHED'),
+                    $exception,
+                    $prompt->getConversationUid()
+                );
+            }
             $message = (string) $response->getBody();
             return $this->withChatError($response, $message !== '' ? $message : 'Could not process the chat request.', $exception, $prompt?->getConversationUid());
         }

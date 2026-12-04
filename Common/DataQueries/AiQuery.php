@@ -39,6 +39,8 @@ class AiQuery extends AbstractDataQuery implements AiQueryInterface
 
     private $temperature = null;
 
+    private ?float $deadline = null;
+
     private ?AiConversationInterface $conversation = null;
 
     private ?RequestInterface $request = null;
@@ -151,6 +153,27 @@ class AiQuery extends AbstractDataQuery implements AiQueryInterface
     public function getTemperature() : ?float
     {
         return $this->temperature;
+    }
+
+    /**
+     * Assigns the prompt's shared monotonic deadline, including all tool rounds.
+     * 
+     * @param float|null $deadline Seconds as returned by hrtime(true) / 1e9.
+     * @return AiQuery
+     */
+    public function setDeadline(?float $deadline) : AiQuery
+    {
+        $this->deadline = $deadline;
+        return $this;
+    }
+
+    /**
+     * {@inheritDoc}
+     * @see AiQueryInterface::getDeadline()
+     */
+    public function getDeadline() : ?float
+    {
+        return $this->deadline;
     }
 
     /**

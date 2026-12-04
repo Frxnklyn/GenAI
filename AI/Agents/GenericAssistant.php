@@ -6,9 +6,11 @@ use axenox\GenAI\Common\AiResponse;
 use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\Common\ToolBox;
 use axenox\GenAI\Common\DataQueries\AiQuery;
+use axenox\GenAI\Exceptions\AiAgentRuntimeError;
 use axenox\GenAI\Exceptions\AiConceptRenderingError;
 use axenox\GenAI\Exceptions\AiPromptError;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
+use axenox\GenAI\Exceptions\AiTimeoutError;
 use axenox\GenAI\Interfaces\AiConceptInterface;
 use axenox\GenAI\Interfaces\AiConversationInterface;
 use axenox\GenAI\Uxon\AiAgentUxonSchema;
@@ -86,7 +88,35 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
 
     private $maxNumberOfCalls = 10;
 
+    private int $maxThinkingTimeSeconds = 600;
+
+    private ?float $thinkingDeadline = null;
+
     private $promptSuggestions = [];
+
+    /**
+     * Maximum thinking time in seconds for one prompt, including preparation and tool calls.
+     * 
+     * Increase this positive value for agents that need longer to answer. On timeout, the chat
+     * keeps the conversation and asks the user to type "continue". Running tools are allowed
+     * to finish before stopping. Separate web-server and proxy timeouts still apply.
+     * This is not a model reasoning-token budget.
+     * 
+     * @uxon-property max_thinking_time_seconds
+     * @uxon-type integer
+     * @uxon-default 600
+     * 
+     * @param int $seconds
+     * @return AiAgentInterface
+     */
+    protected function setMaxThinkingTimeSeconds(int $seconds) : AiAgentInterface
+    {
+        if ($seconds <= 0) {
+            throw new UnexpectedValueException('max_thinking_time_seconds must be a positive integer.');
+        }
+        $this->maxThinkingTimeSeconds = $seconds;
+        return $this;
+    }
 
     /**
      * Initializes all configured prompt components once.
@@ -115,6 +145,13 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
      */
     public function handle(AiPromptInterface $prompt) : AiResponseInterface
     {
+        $this->thinkingDeadline = hrtime(true) / 1e9 + $this->maxThinkingTimeSeconds;
+        // Leave time to persist the timeout and return the conversation UID.
+        $executionLimit = $this->maxThinkingTimeSeconds + 30;
+        set_time_limit($executionLimit);
+        if ((int) ini_get('max_execution_time') !== $executionLimit) {
+            throw new AiAgentRuntimeError($this, 'Could not set the AI agent execution time limit.');
+        }
         $this->init($prompt);
         $conversation = AiFactory::createConversationFromPrompt($this, $prompt);
         try {
@@ -185,7 +222,9 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
      */
     protected function createQuery(AiConversationInterface $conversation) : AiQuery
     {
+        $this->checkThinkingDeadline();
         $query = new AiQuery($this->workbench, $conversation, $conversation->getMessagesActive());
+        $query->setDeadline($this->thinkingDeadline);
         if ($this->hasResponseJsonSchema()) {
             $query->setResponseJsonSchema($this->getResponseJsonSchema());
             if ($path = $this->getResponseAnswerPath()) {
@@ -196,6 +235,19 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
             $query->addTool($tool);
         }
         return $query;
+    }
+
+    /**
+     * Stops at safe boundaries without interrupting an executing tool.
+     * 
+     * @return void
+     * @throws AiTimeoutError
+     */
+    protected function checkThinkingDeadline() : void
+    {
+        if ($this->thinkingDeadline !== null && hrtime(true) / 1e9 >= $this->thinkingDeadline) {
+            throw new AiTimeoutError('AI agent thinking time limit reached.');
+        }
     }
 
     /**
@@ -227,6 +279,19 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
             $timing = [];
 
             foreach ($requestedCalls as $call) {
+                try {
+                    $this->checkThinkingDeadline();
+                } catch (AiTimeoutError $error) {
+                    $error->setLogLevel(\exface\Core\Interfaces\Log\LoggerInterface::WARNING);
+                    $results[$call->getCallId()] = (new AiToolResultString(
+                        $this->workbench,
+                        'Not executed: the thinking time limit was reached before this tool started. Request this tool again when continuing if it is still needed.',
+                        null,
+                        [],
+                        [$error]
+                    ))->setFailed(true);
+                    continue;
+                }
                 $recordId = null;
                 $started = date('Y-m-d H:i:s');
                 try {
@@ -263,6 +328,7 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
             } catch (\Throwable $error) {
                 $conversation->reportOperationalError($error);
             }
+            $this->checkThinkingDeadline();
             if ($numberOfCallResponses > $this->maxNumberOfCalls) {
                 throw new AiPromptError($this, $prompt, 'Too many recursive tool-call responses from the LLM.');
             }

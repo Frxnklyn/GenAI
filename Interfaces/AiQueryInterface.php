@@ -55,6 +55,13 @@ interface AiQueryInterface extends DataQueryInterface
     public function getTemperature() : ?float;
 
     /**
+     * Returns the monotonic deadline in seconds (hrtime), or null for an unbounded query.
+     * 
+     * @return float|null
+     */
+    public function getDeadline() : ?float;
+
+    /**
      * Returns the JSON schema requested for the response.
      * 
      * @return array<string,mixed>|null

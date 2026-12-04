@@ -8,6 +8,7 @@ use axenox\GenAI\Common\ApiAdapters\ResponsesApiResponseAdapter;
 use axenox\GenAI\Interfaces\AiConnectorInterface;
 use axenox\GenAI\Interfaces\HttpRequestAdapterInterface;
 use axenox\GenAI\Interfaces\HttpResponseAdapterInterface;
+use axenox\GenAI\Exceptions\AiTimeoutError;
 use exface\Core\CommonLogic\AbstractDataConnector;
 use axenox\GenAI\Interfaces\AiQueryInterface;
 use exface\Core\CommonLogic\UxonObject;
@@ -24,6 +25,7 @@ use exface\Core\Interfaces\UserInterface;
 use exface\Core\Interfaces\Selectors\UserSelectorInterface;
 use exface\Core\Exceptions\DataSources\DataQueryFailedError;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -91,7 +93,7 @@ class OpenAiConnector extends AbstractDataConnector implements AiConnectorInterf
         } else {
             try {
                 $query = $query->withRequest($request);
-                $response = $this->sendRequest($request);
+                $response = $this->sendRequest($request, $query->getDeadline());
                 $responseAdapter = $this->getResponseAdapter($response);
                 //isError
                 if ($responseAdapter->isError()) {
@@ -114,11 +116,35 @@ class OpenAiConnector extends AbstractDataConnector implements AiConnectorInterf
             ->withWarnings($warnings);
     }
 
-    protected function sendRequest(RequestInterface $request) : ResponseInterface
+    /**
+     * Bounds the HTTP request by the time left for the entire prompt.
+     * 
+     * @param RequestInterface $request
+     * @param float|null $deadline Monotonic deadline in seconds.
+     * @return ResponseInterface
+     */
+    protected function sendRequest(RequestInterface $request, ?float $deadline = null) : ResponseInterface
     {
         $client = $this->getClient();
-        $response = $client->send($request);
-        return $response;
+        $options = [];
+        if ($deadline !== null) {
+            $remaining = $deadline - hrtime(true) / 1e9;
+            if ($remaining < 0.001) {
+                throw new AiTimeoutError('AI agent thinking time limit reached.');
+            }
+            $options['timeout'] = $remaining;
+        }
+        try {
+            return $client->send($request, $options);
+        } catch (ConnectException | RequestException $error) {
+            if ($deadline !== null && (
+                ($error->getHandlerContext()['errno'] ?? null) === 28
+                || hrtime(true) / 1e9 >= $deadline
+            )) {
+                throw new AiTimeoutError('AI agent thinking time limit reached.', null, $error);
+            }
+            throw $error;
+        }
     }
     
     protected function getApiType() : string
