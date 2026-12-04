@@ -28,14 +28,14 @@ class ToolCallMessageSummaryTest extends TestCase
         $message = new ToolCallMessage('', [$call]);
 
         self::assertStringContainsString(
-            '> 1. `ReadVendorFile(axenox/example/README.md, 200, 1)` - axenox\.GenAI\.FileReadTool',
+            '> 1. `ReadVendorFile(axenox/example/README.md, 200, 1)` - [axenox\.GenAI\.FileReadTool](#1-readvendorfile)',
             $message->toMarkdown()
         );
         self::assertStringContainsString("\n## 1. ReadVendorFile()\n", $message->toMarkdown());
     }
 
     /**
-     * Calls without a recorded alias retain the existing summary format.
+     * Calls without a recorded alias offer a link after the call summary.
      *
      * @return void
      */
@@ -45,7 +45,7 @@ class ToolCallMessageSummaryTest extends TestCase
             $call = new AiToolCall('Search', 'search', ['example'], null, null, $alias);
             $message = new ToolCallMessage('', [$call]);
 
-            self::assertStringContainsString('> 1. `Search(example)`', $message->toMarkdown());
+            self::assertStringContainsString('> 1. `Search(example)` - [View result](#1-search)', $message->toMarkdown());
         }
     }
 }

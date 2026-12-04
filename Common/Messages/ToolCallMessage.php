@@ -7,6 +7,14 @@ use axenox\GenAI\Interfaces\AiToolCallMessageInterface;
 use axenox\GenAI\Interfaces\AiToolResultInterface;
 use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\DataTypes\StringDataType;
+use League\CommonMark\Environment\Environment;
+use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\CommonMark\Node\Block\Heading;
+use League\CommonMark\Extension\CommonMark\Node\Block\HtmlBlock;
+use League\CommonMark\Extension\CommonMark\Node\Inline\HtmlInline;
+use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
+use League\CommonMark\Node\Inline\AbstractStringContainer;
+use League\CommonMark\Parser\MarkdownParser;
 
 /**
  * Tool calls requested by the LLM together with their results - an output message
@@ -126,51 +134,187 @@ class ToolCallMessage extends OutputMessage implements AiToolCallMessageInterfac
             $text .= 'Result missing for ' . implode(', ', $labels) . ".\n\n";
             $text .= "Open **Individual tool calls** to check the recorded execution state. A missing result does not mean the tool failed.\n\n";
         }
-        if ($this->getText() !== '') {
-            $text .= $this->getText() . "\n\n";
-        }
-        $text .= '> **' . count($this->calls) . "** tool calls:\n";
+        $intro = $this->getText();
+        $summary = '';
+        $summaryLinks = [];
+        $summary .= '> **' . count($this->calls) . "** tool calls:\n";
         foreach ($this->calls as $index => $call) {
             $alias = $call->getToolAlias();
-            $text .= '> ' . ($index + 1) . '. '
+            $label = $alias !== null && $alias !== '' ? MarkdownDataType::escapeString($alias) : 'View result';
+            $heading = ($index + 1) . '. ' . $call->getToolName() . '()';
+            // Match Markian's automatically generated heading IDs.
+            $anchor = $this->buildHeadingAnchor($heading);
+            $row = '> ' . ($index + 1) . '. '
                 . MarkdownDataType::escapeCodeInline(ToolCallDiagnostics::summarizeCall($call))
-                . ($alias !== null && $alias !== '' ? ' - ' . MarkdownDataType::escapeString($alias) : '')
+                . ' - [' . $label . '](#';
+            $summaryLinks[] = [strlen($summary . $row), strlen($anchor)];
+            $summary .= $row . $anchor . ')'
                 . (isset($missing[$index + 1]) ? ' - **Result not recorded**' : '') . "\n";
         }
-        $text .= "\n";
+        $summary .= "\n";
+        $headings = [];
+        $dividers = [];
+        $previews = [$intro];
         foreach ($this->calls as $index => $call) {
-            $text .= '## ' . ($index + 1) . '. ' . MarkdownDataType::escapeString($call->getToolName()) . "()\n\n";
-            $text .= StringDataType::indent((string) $call, '    ') . "\n\n";
+            $headings[] = '## ' . ($index + 1) . '. ' . MarkdownDataType::escapeString($call->getToolName()) . "()\n\n";
+            $previews[] = StringDataType::indent((string) $call, '    ');
             if (isset($this->results[$call->getCallId()])) {
                 $result = $this->results[$call->getCallId()];
-                $text .= MarkdownDataType::makeHorizontalLine();
-                $text .= MarkdownDataType::convertFrontMatterToMarkdown($result->getValueAsMarkdown(true)) . "\n\n";
+                $dividers[] = MarkdownDataType::makeHorizontalLine();
+                $previews[] = MarkdownDataType::convertFrontMatterToMarkdown($result->getValueAsMarkdown(true));
             } else {
-                $text .= "**Result not recorded.**\n\n";
+                $dividers[] = '';
+                $previews[] = "**Result not recorded.**";
             }
         }
-        if (mb_strlen($text) <= self::MAX_MARKDOWN_LENGTH) {
-            return $text;
+        $budget = self::MAX_MARKDOWN_LENGTH - mb_strlen($text . $summary . implode('', $headings) . implode('', $dividers))
+            // Reserve six characters per link for duplicate-heading suffixes.
+            - 10 * count($headings) - ($intro !== '' ? 2 : 0);
+        if ($budget < 0) {
+            return 'Tool-call overview exceeds the preview limit. Open **Individual tool calls** to inspect all calls and full results.';
         }
-        $notice = "\n\nPreview truncated; full results are available in the message data.";
-        $text = mb_substr($text, 0, self::MAX_MARKDOWN_LENGTH - mb_strlen($notice));
-        do {
-            // Close a fenced result if the preview ends inside it, keeping the notice visible.
-            $fence = '';
-            preg_match_all('/^ {0,3}(`{3,}|~{3,})([^\r\n]*)$/m', $text, $matches, PREG_SET_ORDER);
-            foreach ($matches as $match) {
-                if ($fence === '') {
-                    $fence = $match[1];
-                } elseif ($match[1][0] === $fence[0] && strlen($match[1]) >= strlen($fence) && trim($match[2]) === '') {
-                    $fence = '';
+
+        // Share space fairly, redistributing unused space from short responses.
+        $lengths = array_map('mb_strlen', $previews);
+        $low = 0;
+        $high = $budget;
+        while ($low < $high) {
+            $middle = intdiv($low + $high + 1, 2);
+            $required = array_sum(array_map(static fn(int $length) : int => min($length, $middle), $lengths));
+            if ($required <= $budget) {
+                $low = $middle;
+            } else {
+                $high = $middle - 1;
+            }
+        }
+        if ($intro !== '') {
+            $text .= $this->truncatePreview($intro, $low) . "\n\n";
+        }
+        $summaryOffset = strlen($text);
+        $text .= $summary;
+        $callLines = [];
+        foreach ($headings as $index => $heading) {
+            $callLines[substr_count($text, "\n") + 1] = $index;
+            $text .= $heading . $this->truncatePreview($previews[2 * $index + 1], $low) . "\n\n"
+                . $dividers[$index] . $this->truncatePreview($previews[2 * $index + 2], $low);
+            if ($index < count($headings) - 1) {
+                $text .= "\n\n";
+            }
+        }
+        $used = [];
+        $anchors = [];
+        $walker = $this->createPreviewParser()->parse($text)->walker();
+        while ($event = $walker->next()) {
+            $node = $event->getNode();
+            if (! $event->isEntering() || ! $node instanceof Heading) {
+                continue;
+            }
+            $label = '';
+            $children = $node->walker();
+            while ($child = $children->next()) {
+                if ($child->isEntering() && $child->getNode() instanceof AbstractStringContainer) {
+                    $label .= $child->getNode()->getLiteral();
                 }
             }
+            $base = $this->buildHeadingAnchor($label);
+            $anchor = $base;
+            $suffix = 0;
+            while (isset($used[$anchor])) {
+                $anchor = $base . '-' . (++$suffix);
+            }
+            $used[$anchor] = true;
+            if (isset($callLines[$node->getStartLine()])) {
+                $anchors[$callLines[$node->getStartLine()]] = $anchor;
+            }
+        }
+        $linkedSummary = $summary;
+        foreach (array_reverse($summaryLinks, true) as $index => [$offset, $length]) {
+            $linkedSummary = substr_replace($linkedSummary, $anchors[$index], $offset, $length);
+        }
+        return substr_replace($text, $linkedSummary, $summaryOffset, strlen($summary));
+    }
+
+    /**
+     * Parses preview structure using the CommonMark/GFM syntax also used by Markian.
+     *
+     * @return MarkdownParser
+     */
+    private function createPreviewParser() : MarkdownParser
+    {
+        $environment = new Environment();
+        $environment->addExtension(new CommonMarkCoreExtension());
+        $environment->addExtension(new GithubFlavoredMarkdownExtension());
+        return new MarkdownParser($environment);
+    }
+
+    /**
+     * Builds the base heading slug used by Markian before duplicate suffixes.
+     *
+     * @param string $label
+     * @return string
+     */
+    private function buildHeadingAnchor(string $label) : string
+    {
+        return preg_replace('/\s/u', '-', preg_replace('/[^\p{L}\p{N}\s_-]/u', '', mb_strtolower($label)));
+    }
+
+    /**
+     * Bounds one preview and closes a truncated code fence before the next section.
+     *
+     * @param string $text
+     * @param int $limit
+     * @return string
+     */
+    private function truncatePreview(string $text, int $limit) : string
+    {
+        $fence = $this->getOpenPreviewFence($text);
+        $closing = $fence !== '' ? "\n" . $fence : '';
+        if (mb_strlen($text . $closing) <= $limit) {
+            return $text . $closing;
+        }
+        if (str_contains($text, '<')) {
+            $walker = $this->createPreviewParser()->parse($text)->walker();
+            while ($event = $walker->next()) {
+                if ($event->getNode() instanceof HtmlBlock || $event->getNode() instanceof HtmlInline) {
+                    // A cut HTML tag or block can swallow every subsequent call heading.
+                    $text = MarkdownDataType::escapeCodeBlock($text, 'html');
+                    break;
+                }
+            }
+        }
+        $notice = "\n\nPreview truncated; full results are available in the message data.";
+        if ($limit <= mb_strlen($notice)) {
+            return mb_substr($notice, 0, $limit);
+        }
+        $text = mb_substr($text, 0, $limit - mb_strlen($notice));
+        do {
+            $fence = $this->getOpenPreviewFence($text);
             $rendered = $text . ($fence !== '' ? "\n" . $fence : '') . $notice;
-            $excess = mb_strlen($rendered) - self::MAX_MARKDOWN_LENGTH;
+            $excess = mb_strlen($rendered) - $limit;
             if ($excess > 0) {
                 $text = mb_substr($text, 0, max(0, mb_strlen($text) - $excess));
             }
         } while ($excess > 0);
         return $rendered;
+    }
+
+    /**
+     * Finds a code fence which must be closed before another call section starts.
+     *
+     * @param string $text
+     * @return string
+     */
+    private function getOpenPreviewFence(string $text) : string
+    {
+        $fence = '';
+        preg_match_all('/^ {0,3}(`{3,}|~{3,})([^\r\n]*)\r?$/m', $text, $matches, PREG_SET_ORDER);
+        foreach ($matches as $match) {
+            if ($fence === '') {
+                $fence = $match[1];
+            } elseif ($match[1][0] === $fence[0] && strlen($match[1]) >= strlen($fence) && trim($match[2]) === '') {
+                $fence = '';
+            }
+        }
+        return $fence;
     }
 }
