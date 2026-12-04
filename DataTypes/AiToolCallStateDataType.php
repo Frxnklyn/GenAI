@@ -34,8 +34,8 @@ class AiToolCallStateDataType extends StringDataType implements EnumDataTypeInte
     public function getLabels()
     {
         return [
-            self::IN_PROGRESS => 'Completion not recorded',
-            self::SUCCEEDED => 'Succeeded',
+            self::IN_PROGRESS => 'Running',
+            self::SUCCEEDED => 'OK',
             self::FAILED => 'Failed'
         ];
     }
