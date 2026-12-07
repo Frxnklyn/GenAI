@@ -65,6 +65,8 @@ class DataSheetSchema implements ICanBeConvertedToUxon
      */
     private ?array $includedAttributes = null;
 
+    private bool $modelObjectAttributes = false;
+
     public function __construct(WorkbenchInterface $workbench, ?UxonObject $uxon = null, ?DataSheetSchema $parentSheet = null)
     {
         $this->workbench = $workbench;
@@ -109,13 +111,32 @@ class DataSheetSchema implements ICanBeConvertedToUxon
     }
 
     /**
+     * Describes all direct writable attributes and the UID of a registered model object.
+     *
+     * Strict tool schemas require every field, with nullable values. Relation keys
+     * use their data type rather than reading related records during schema creation.
+     *
+     * @param MetaObjectInterface $object
+     * @return self
+     */
+    public static function createFromModelObject(MetaObjectInterface $object): self
+    {
+        $schema = new self($object->getWorkbench());
+        $schema->metaObject = $object;
+        $schema->objectAlias = $object->getAliasWithNamespace();
+        $schema->modelObjectAttributes = true;
+        $schema->requiredAll = false;
+        return $schema;
+    }
+
+    /**
      * Adds one validated DataSheet template column to this schema.
      */
     private function addDataSheetColumn(DataColumnInterface $column): void
     {
         if (! $column->isAttribute()) {
             throw new InvalidArgumentException(
-                'Component save templates only support attribute columns, got "' . $column->getName() . '".'
+                'DataSheet templates only support attribute columns, got "' . $column->getName() . '".'
             );
         }
 
@@ -136,7 +157,7 @@ class DataSheetSchema implements ICanBeConvertedToUxon
 
         if (! $this->isWritableSchemaAttribute($attribute, true)) {
             throw new InvalidArgumentException(
-                'Attribute "' . $attribute->getAliasWithRelationPath() . '" cannot be used in a component save template.'
+                'Attribute "' . $attribute->getAliasWithRelationPath() . '" cannot be used in a DataSheet template.'
             );
         }
 
@@ -574,7 +595,7 @@ class DataSheetSchema implements ICanBeConvertedToUxon
             $alias = $attribute->getAliasWithRelationPath();
                 
             try {
-                if ($attribute->isRelation()) {
+                if ($attribute->isRelation() && ! $this->modelObjectAttributes) {
                     if($this->isRelationToParent($attribute->getRelation())) {
                         // This is a relation to the parent object. Don't include it as property, because the parent will include this schema as subsheet and handle the relation from that side.
                         continue;
@@ -586,6 +607,9 @@ class DataSheetSchema implements ICanBeConvertedToUxon
                 }
                 $properties[$alias] = $this->sanitizeSchemaForStructuredOutputs($rawSchema, $attribute);
             } catch (\Throwable $e) {
+                if ($this->modelObjectAttributes) {
+                    throw new RuntimeException('Cannot describe model attribute "' . $alias . '": ' . $e->getMessage(), null, $e);
+                }
                 $properties[$alias] = [
                     'type' => 'string',
                     'description' => 'Text value.',
@@ -745,6 +769,9 @@ class DataSheetSchema implements ICanBeConvertedToUxon
      */
     protected function makeSchemaNullable(array $schema): array
     {
+        if (isset($schema['enum']) && ! in_array(null, $schema['enum'], true)) {
+            $schema['enum'][] = null;
+        }
         if (isset($schema['anyOf']) && is_array($schema['anyOf'])) {
             foreach ($schema['anyOf'] as $variant) {
                 if (is_array($variant) && ($variant['type'] ?? null) === 'null') {
@@ -779,6 +806,9 @@ class DataSheetSchema implements ICanBeConvertedToUxon
 
     protected function shouldIncludeAttribute(MetaAttributeInterface $attribute): bool
     {
+        if ($this->modelObjectAttributes) {
+            return ! $attribute->isRelated() && ($attribute->isUidForObject() || $attribute->isWritable());
+        }
         if ($this->includedAttributes !== null
             && ! in_array($attribute->getAliasWithRelationPath(), $this->includedAttributes, true)) {
             return false;
@@ -858,7 +888,7 @@ class DataSheetSchema implements ICanBeConvertedToUxon
             'additionalProperties',
         ];
         
-        if (! $schema['description']) {
+        if (empty($schema['description'])) {
             $schema['description'] = $this->getattributeDescription($attribute);
         }
 

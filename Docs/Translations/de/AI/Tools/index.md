@@ -47,7 +47,8 @@ gespeicherten Dateikopien.
 | Git-Änderungen und Historie untersuchen | `GitTool` |
 | PHP-Syntax validieren | `DevLintPHPTool` |
 | ExFace-Objektdaten lesen oder schreiben | `DataReadWriteTool`; `DataSheetReadTool` nur zum Lesen; `DataSheetImportTool` für konfigurierte Importschemas |
-| Registry-freigegebene Modellkomponenten referenzieren oder erstellen | `ModelComponentSaveTool` |
+| Registrierte Modellobjekte lesen, erstellen oder aktualisieren | `ModelComponentReadWriteTool` |
+| Zeilen registrierter Modellkomponenten importieren | `ModelComponentImportTool` |
 | Das physische Schema einer SQL-Verbindung abrufen | `SqlDbmlTool` |
 | Objektdaten anhand eines konfigurierten Attributs finden | `ModelObjectSearchTool` |
 | Agentengedächtnis für den aktuellen Benutzer auflisten, speichern oder abrufen | `NotesListTool`, `NotesWriteTool`, `NotesSearchTool` oder `NotesReadTool` |
@@ -580,25 +581,55 @@ Die Argumentreihenfolge ist zuerst `operation`, dann `data_sheet`, damit Logs di
 
 **Ergebnis und Grenzen.** Gibt eine durch `max_results` begrenzte Markdown-Tabelle mit den Spalten `Type` und `Topic` zurück, absteigend nach Änderungszeitpunkt sortiert. Benutzer- und Agentenfilter werden immer aus der aktuellen Anfrage abgeleitet und können nicht vom Modell übergeben werden. Notiztexte und UIDs werden weder gelesen noch zurückgegeben.
 
-## `ModelComponentSaveTool`
+## `ModelComponentReadWriteTool`
 
-**Alias:** `axenox.GenAI.ModelComponentSaveTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentSaveTool)
+**Alias:** `axenox.GenAI.ModelComponentReadWriteTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentReadWriteTool)
 
-**Zweck.** Referenziert vorhandene Modellkomponenten über ihre UID oder erstellt neue Komponenten anhand der freigegebenen DataSheet-Templates in der Core-Komponenten-Registry.
+**Zweck.** Spezialisiert `DataReadWriteTool` auf alle Objekte in `model.objects` der installierten globalen `config/ComponentRegistry.config.json`.
 
-**Verwenden, wenn.** Ein Agent Konfiguration erzeugt, die vorhandene Komponenten wiederverwenden und fehlende Komponenten neu anlegen kann, während Core die erlaubten Komponentenfelder zentral vorgibt.
+**Verwenden, wenn.** Ein Agent registrierte Modellkomponenten untersuchen oder bearbeiten soll, ohne eine separate Objektfreigabe zu pflegen. Vor dem Schreiben die Objektmetadaten prüfen.
 
-**Nicht verwenden, wenn.** Verwenden Sie dieses Tool nicht zum Bearbeiten oder Löschen vorhandener Komponenten. Eine übergebene UID wird validiert und unverändert als Referenz zurückgegeben.
+**Nicht verwenden, wenn.** Für eine eigene Objektauswahl oder Geschäftsdaten außerhalb der Registry `DataReadWriteTool` verwenden. Löschen, Upsert, verschachteltes Schreiben und Schreiben über Relationspfade werden nicht unterstützt.
+
+```json
+{
+  "alias": "axenox.GenAI.ModelComponentReadWriteTool",
+  "allowed_operations": ["read", "create", "update"]
+}
+```
+
+**Konfiguration.** `allowed_operations` ist erforderlich und enthält eine nicht leere Auswahl aus `read`, `create`, `update`. `allowed_objects` nicht konfigurieren: Die Auswahl kommt aus der Registry; Überschreibungsversuche führen zu einem Fehler. Ohne Modellobjekte wird kein Zugriff gewährt. Beschreibungen erklären den Speicherort der Konfiguration; Schreibbarkeit und normale Berechtigungen gelten weiterhin.
+
+**Argumente und Ergebnis.** Wie bei [DataReadWriteTool](#datareadwritetool): zuerst `operation`, dann `data_sheet`; Abfragen zum Lesen, positionale Skalar-/Null-Zeilen zum Schreiben und Standard-DataSheet-JSON als Ergebnis. Alle dortigen Grenzen und Prüfungen gelten, einschließlich Lesepaginierung, separater Schreibvorgänge für verknüpfte Objekte, Updates per UID und unveränderter Übernahme der ursprünglichen Zeitstempel aus vorherigen Lesevorgängen. Schreibgeschützte Prototypkataloge bleiben schreibgeschützt.
+
+## `ModelComponentImportTool`
+
+**Alias:** `axenox.GenAI.ModelComponentImportTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentImportTool)
+
+**Zweck.** Importiert Konfigurationszeilen in schreibbare Objekte aus `model.objects` der installierten Komponenten-Registry.
+
+**Verwenden, wenn.** Modellkonfiguration mit benannten Zeilenfeldern und normaler DataSheet-Speicherlogik importiert werden soll.
+
+**Nicht verwenden, wenn.** Für geprüfte Änderungen mit Konflikterkennung seit einem früheren Lesevorgang `ModelComponentReadWriteTool` verwenden. Dieses Importtool lädt aktuelle Sperrzeitstempel vor dem Speichern neu. Es liest oder löscht keine Nutzdaten.
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |
-| `components` | Ja | Liste von Komponentenoperationen. Jeder Eintrag enthält `component` und entweder `uid` für eine vorhandene Referenz oder `data_sheet` für eine neue Komponente. |
+| `data_sheet` | Ja | Ein Objekt oder eine nicht leere Liste von Objekten, jeweils nur mit `object_alias` und nicht leeren, benannten `rows`. |
 
-**Schemaquelle.** Das Tool bietet nur Komponententypen mit `save_component_data` in `ComponentRegistry.config.json` an. Das JSON Schema der Argumente wird über `DataSheetSchema` aus diesen Templates erzeugt. Konfigurierte Spalten sind verbindlich; nur eine vollständig fehlende `columns`-Eigenschaft aktiviert den Metamodell-Fallback.
+Formbeispiel (Zeilenausschnitt; strikte KI-Aufrufe enthalten jedes angebotene Objektfeld):
 
-**Schreibsicherheit.** Das Tool baut jedes zu speichernde DataSheet neu aus dem vertrauenswürdigen Registry-Template auf und übernimmt ausschließlich validierte Zeilen. Vom Modell gelieferte Spalten, Filter oder abweichende Objektaliase werden abgelehnt. Verschachtelte Daten werden rekursiv anhand des jeweiligen `nested_data`-Templates aufgebaut. Alle neuen Komponenten eines Aufrufs verwenden eine gemeinsame Transaktion und werden bei einem Fehler gemeinsam zurückgerollt.
+```json
+{
+  "data_sheet": {
+    "object_alias": "exface.Core.OBJECT",
+    "rows": [{"UID": "existing-object-uid", "NAME": "Updated object name"}]
+  }
+}
+```
 
-**Ergebnis.** Das JSON-Ergebnis nennt für jede Komponente den Status `referenced` oder `created` und die zugehörigen UIDs. Vorhandene Referenzen werden gegen das in der Registry festgelegte Metaobjekt geprüft, aber niemals aktualisiert.
+**Schema und Sicherheit.** Keine objektspezifische Konfiguration ist nötig. Schemas bieten alle direkten schreibbaren Attribute einschließlich ausgeblendeter Felder sowie die UID für vorhandene Zeilen an. Schreibgeschützte Objekte und Attribute werden ausgeschlossen. Strikte KI-Schemas verlangen jedes Zeilenfeld und erlauben Nullwerte. Null behält die normale DataSheet-Leerwertsemantik und bedeutet nicht „unverändert lassen“. Für Teiländerungen bevorzugt `ModelComponentReadWriteTool` verwenden. Normale Pflichtwertprüfung, Standardwerte, feste Werte, Behaviors und Berechtigungen gelten beim Speichern. Registry-Zugehörigkeit, Zeilenform und Feldnamen werden für die gesamte Eingabe vor dem ersten Schreiben geprüft. Spalten, Filter, Relationspfadfelder, verschachtelte DataSheets und nicht registrierte Ziele werden abgelehnt. Verknüpfte Objekte separat importieren.
+
+**Speicherlogik und Ergebnis.** Zeilen ohne UID werden erstellt. Angegebene UIDs verwenden normales `dataSave()`-Upsert, keine reine Update-Logik. Für vorhandene Zeilen werden aktuelle Sperrzeitstempel geladen; eine nicht gefundene UID ist bei Objekten mit Konfliktprüfung ein Fehler. Listen werden der Reihe nach mit normalen Transaktionen je DataSheet gespeichert und sind nicht gemeinsam atomar. Das Markdown-Ergebnis nennt importierte Zeilenzahlen je Objekt; Fehler enthalten eine Exception.
 
 ## `NotesWriteTool`
 

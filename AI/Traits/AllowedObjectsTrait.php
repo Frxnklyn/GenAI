@@ -66,10 +66,11 @@ trait AllowedObjectsTrait
      */
     protected function checkObjectAllowed(string $objectAlias, TaskInterface $prompt): void
     {
-        if ($this->allowedObjects === []) {
+        $allowedObjects = $this->getAllowedObjects();
+        if ($allowedObjects === []) {
             return;
         }
-        foreach ($this->allowedObjects as $pattern) {
+        foreach ($allowedObjects as $pattern) {
             if (RegularExpressionDataType::isRegex($pattern)) {
                 $match = preg_match($pattern, $objectAlias);
                 if ($match === false) {

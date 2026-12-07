@@ -46,7 +46,8 @@ the original file objects are used. Reopened conversations use the stored file s
 | Inspect Git changes and history | `GitTool` |
 | Validate PHP syntax | `DevLintPHPTool` |
 | Read or write ExFace object data | `DataReadWriteTool`; `DataSheetReadTool` for reads only; `DataSheetImportTool` for configured import schemas |
-| Reference or create registry-approved model components | `ModelComponentSaveTool` |
+| Read, create or update registered model objects | `ModelComponentReadWriteTool` |
+| Import registered model component rows | `ModelComponentImportTool` |
 | Retrieve the physical schema of an SQL connection | `SqlDbmlTool` |
 | Find object data by a configured attribute | `ModelObjectSearchTool` |
 | List, store, or retrieve agent memory for the current user | `NotesListTool`, `NotesWriteTool`, `NotesSearchTool`, or `NotesReadTool` |
@@ -574,25 +575,55 @@ Arguments are defined in this order: `operation` first, then `data_sheet`, so lo
 
 **Result and limits.** Returns a Markdown table with the columns `Type` and `Topic`, ordered from most to least recently modified and limited by `max_results`. User and agent filters are always derived from the current request and cannot be supplied by the model. Note bodies and UIDs are not read or returned.
 
-## `ModelComponentSaveTool`
+## `ModelComponentReadWriteTool`
 
-**Alias:** `axenox.GenAI.ModelComponentSaveTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentSaveTool)
+**Alias:** `axenox.GenAI.ModelComponentReadWriteTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentReadWriteTool)
 
-**Purpose.** References existing model components by UID or creates new components using the allowlisted DataSheet templates in Core's component registry.
+**Purpose.** Specializes `DataReadWriteTool` for every object listed in `model.objects` across the installed global `config/ComponentRegistry.config.json`.
 
-**Use when.** An agent builds configuration that may reuse existing components and create missing ones, and the permitted component fields must stay centrally controlled by Core.
+**Use when.** An agent needs to inspect or edit registered model components without maintaining a separate object allowlist. Inspect object metadata before writing.
 
-**Do not use when.** Do not use this tool to edit or delete existing components. A UID input is validated and returned as a reference without being written.
+**Do not use when.** Use `DataReadWriteTool` for a custom object subset or business data outside the registry. Delete, upsert, nested writes and relation-path writes are not supported.
+
+```json
+{
+  "alias": "axenox.GenAI.ModelComponentReadWriteTool",
+  "allowed_operations": ["read", "create", "update"]
+}
+```
+
+**Configuration.** `allowed_operations` is required and must be a non-empty subset of `read`, `create`, `update`. Do not configure `allowed_objects`: it is derived from the registry, and attempts to override it fail. Missing model objects fail closed. Registry descriptions explain where configuration lives; object and attribute writability and normal authorization still apply.
+
+**Arguments and result.** Identical to [DataReadWriteTool](#datareadwritetool): `operation`, then `data_sheet`; query shapes for reads, positional scalar/null rows for writes, and standard DataSheet JSON results. All of its limits and validation apply, including read pagination, separate writes per related object, UID-only updates and preserving the original concurrency timestamps from earlier reads. Read-only prototype catalogues remain read-only.
+
+## `ModelComponentImportTool`
+
+**Alias:** `axenox.GenAI.ModelComponentImportTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentImportTool)
+
+**Purpose.** Imports configuration rows into writable objects listed in the installed component registry's `model.objects`.
+
+**Use when.** Importing model configuration with named row fields and standard DataSheet save semantics.
+
+**Do not use when.** For reviewed edits that must detect concurrent changes since an earlier read, use `ModelComponentReadWriteTool`. This import tool refreshes current lock timestamps before saving. It does not read or delete data.
 
 | Argument | Required | Description |
 | --- | --- | --- |
-| `components` | Yes | Array of component operations. Each item contains `component` and either `uid` for an existing reference or `data_sheet` for a new component. |
+| `data_sheet` | Yes | One object or a non-empty array of objects, each containing only `object_alias` and non-empty named `rows`. |
 
-**Schema source.** The tool lists only component types with `save_component_data` in `ComponentRegistry.config.json`. Its argument JSON Schema is generated from those templates through `DataSheetSchema`. Configured columns are authoritative; a missing `columns` property activates the metamodel fallback.
+Shape example (row excerpt; strict AI calls include every field advertised for the object):
 
-**Write safety.** The tool rebuilds every write DataSheet from the trusted registry template and copies only validated rows into it. Model-provided columns, filters, and alternative object aliases are rejected. Nested data is recursively rebuilt from each configured `nested_data` template. All new components in one call share a transaction and are rolled back together when creation fails.
+```json
+{
+  "data_sheet": {
+    "object_alias": "exface.Core.OBJECT",
+    "rows": [{"UID": "existing-object-uid", "NAME": "Updated object name"}]
+  }
+}
+```
 
-**Result.** The JSON result lists every component, whether it was `referenced` or `created`, and its UID values. Existing references are checked against the registry-defined metaobject but never updated.
+**Schema and safety.** No per-object configuration is required. Schemas expose all direct writable attributes, including hidden fields, plus the UID for existing rows. Read-only objects and attributes are excluded. Strict AI schemas require every row field and allow null values. Null retains standard DataSheet empty-value semantics: it does not mean "leave unchanged". For partial edits, prefer `ModelComponentReadWriteTool`. Normal required-value validation, defaults, fixed values, behaviors and authorization apply during saving. Registry membership, row shape and field names are validated for the entire input before any writes. Columns, filters, relation-path fields, nested DataSheets and unregistered targets are rejected. Import each related object separately.
+
+**Save semantics and result.** Rows without a UID are created. Supplied UIDs use normal `dataSave()` upsert semantics, not update-only behavior. Current optimistic-lock values are loaded for existing rows; a missing UID lookup on conflict-checked objects is an error. Batches save sheets in order using normal per-sheet transactions; they are not atomic across sheets. The Markdown result reports imported row counts per object; failures carry an exception.
 
 ## `NotesWriteTool`
 

@@ -3,6 +3,14 @@
     "name": "AI agent",
     "description": "Versioned AI agents that assemble instructions and tools and process prompts through a configured model connection.",
     "uxon_properties": ["agent_alias"],
+    "model": {
+      "objects": {
+        "axenox.GenAI.AI_AGENT": "Agent identities, aliases and active version selection",
+        "axenox.GenAI.AI_AGENT_VERSION": "Versioned agent instructions, tools, concepts and model configuration",
+        "axenox.GenAI.AI_AGENT_VERSION_SKILL": "Assignments of reusable skills to agent versions",
+        "axenox.GenAI.AI_AGENT_PROTOTYPE": "Read-only PHP-backed agent prototypes"
+      }
+    },
     "selector": {
       "class": "\\axenox\\GenAI\\Common\\Selectors\\AiAgentSelector",
       "factory": "\\axenox\\GenAI\\Factories\\AiFactory::createFromSelector"
@@ -46,6 +54,12 @@
     "name": "AI skill",
     "description": "Persisted, reusable bundles of instructions, concepts and tools. Skills are instantiated in the context of an AI task handler.",
     "uxon_properties": ["skills"],
+    "model": {
+      "objects": {
+        "axenox.GenAI.AI_SKILL": "Reusable skill instructions, concepts and tools",
+        "axenox.GenAI.AI_SKILL_PROTOTYPE": "Read-only PHP-backed skill prototypes"
+      }
+    },
     "prototypes": {
       "app_subfolder": "AI/Skills"
     },
@@ -84,6 +98,11 @@
     "name": "AI tool",
     "description": "Configurable operations exposed to an AI agent for on-demand invocation with validated arguments.",
     "uxon_properties": ["tools"],
+    "model": {
+      "objects": {
+        "axenox.GenAI.AI_TOOL_PROTOTYPE": "Read-only tool prototypes; write tool configurations inside AI_AGENT_VERSION or AI_SKILL"
+      }
+    },
     "prototypes": {
       "app_subfolder": "AI/Tools"
     },
@@ -108,6 +127,11 @@
     "name": "AI concept",
     "description": "Configurable instruction placeholders rendered automatically for an agent and its current prompt.",
     "uxon_properties": ["concepts"],
+    "model": {
+      "objects": {
+        "axenox.GenAI.AI_CONCEPT_PROTOTYPE": "Read-only concept prototypes; write concept configurations inside AI_AGENT_VERSION or AI_SKILL"
+      }
+    },
     "prototypes": {
       "app_subfolder": "AI/Concepts"
     },
@@ -132,6 +156,12 @@
     "name": "AI test criterion",
     "description": "Configurable criteria defining which part of an AI response is evaluated by test metrics.",
     "uxon_properties": [],
+    "model": {
+      "objects": {
+        "axenox.GenAI.AI_TEST_CRITERION": "Configured criteria and metrics for evaluating AI responses",
+        "axenox.GenAI.AI_TEST_CRITERION_PROTOTYPE": "Read-only test criterion prototypes"
+      }
+    },
     "prototypes": {
       "app_subfolder": "AI/TestCriteria"
     },
@@ -166,6 +196,11 @@
     "name": "AI test metric",
     "description": "Configurable measures that evaluate an AI response against a test criterion.",
     "uxon_properties": ["metrics"],
+    "model": {
+      "objects": {
+        "axenox.GenAI.AI_TEST_METRIC_PROTOTYPE": "Read-only metric prototypes; write metric configurations inside AI_TEST_CRITERION"
+      }
+    },
     "selector": {
       "class": "\\axenox\\GenAI\\Common\\Selectors\\AiMetricSelector",
       "factory": "\\axenox\\GenAI\\Factories\\AiTestingFactory::createMetricFromSelector"
@@ -195,6 +230,11 @@
     "name": "AI rater",
     "description": "Configurable rating prototypes for comparing AI responses with reference values.",
     "uxon_properties": [],
+    "model": {
+      "objects": {
+        "axenox.GenAI.AI_RATER_PROTOTYPE": "Read-only rater prototypes; write rater configurations inside AI_TEST_CRITERION"
+      }
+    },
     "prototypes": {
       "app_subfolder": "AI/Rating"
     },
