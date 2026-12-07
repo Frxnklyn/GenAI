@@ -81,7 +81,7 @@
                 "",
                 "## Folders of installed apps",
                 "",
-                "[#installed_apps#]"
+                "\\[#installed_apps#]"
             ],
             "CONFIG_UXON": {
                 "concepts": {
