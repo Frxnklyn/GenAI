@@ -57,22 +57,23 @@
     ],
     "rows": [
         {
-            "_EXPORT_SUMMARY": "Model Component Management",
+            "_EXPORT_SUMMARY": "Read and write metamodel",
             "CREATED_ON": "2026-09-07 00:00:00",
-            "MODIFIED_ON": "2026-09-10 00:00:00",
+            "MODIFIED_ON": "2026-12-07 18:29:08",
             "CREATED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0xa8142e70f6114c9a8ad282f53cf4e137",
-            "NAME": "Model Component Management",
+            "NAME": "Read and write metamodel",
             "ALIAS": "ModelReadWrite",
-            "DESCRIPTION": "Finds, verifies, and imports model components with lookup, validation, and import tools.",
+            "DESCRIPTION": "Read and write all model components + read prototype docs",
             "APP": "0x11efbd2d8f0ae0babd2dc84bd653ed63",
             "INSTRUCTIONS": [
                 "// Multiline text delimited by `\n`",
                 "[#read#]",
                 "",
-                "# MODEL WRITE",
-                "After lookup and validation, modify model data only through `ImportModelComponents` using complete rows. New component: `UID: null`; update: exact UID from lookup. Supply every applicable value, preserve configuration comments/remarks unless logic changed, and exclude unrelated model/business data."
+                "# Writing models",
+                "",
+                "You can create or update model data by meta object. Use `ReadModelData` to read a data sheet, modify it and save via `WriteModelData`."
             ],
             "CONFIG_UXON": {
                 "skills": {
@@ -81,9 +82,13 @@
                     }
                 },
                 "tools": {
-                    "ImportModelComponents": {
-                        "alias": "axenox.GenAI.ModelComponentImportTool",
-                        "description": "Import complete rows; `UID: null` creates, an exact found UID updates. Returns count and target or an error."
+                    "WriteModelData": {
+                        "alias": "axenox.GenAI.ModelComponentReadWriteTool",
+                        "description": "Crate or update data of model objects.",
+                        "allowed_operations": [
+                            "create",
+                            "update"
+                        ]
                     }
                 }
             },

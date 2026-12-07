@@ -59,51 +59,68 @@
         {
             "_EXPORT_SUMMARY": "Read metamodel",
             "CREATED_ON": "2026-09-10 00:00:00",
-            "MODIFIED_ON": "2026-11-11 17:24:10",
+            "MODIFIED_ON": "2026-12-07 21:13:21",
             "CREATED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x5a1d8e6c2f3b4a7d9e0c1f2a3b4c5d6e",
             "NAME": "Read metamodel",
             "ALIAS": "ModelRead",
-            "DESCRIPTION": "Allows an LLM to read the model, search for components and UXON prototypes and validate UXON.",
+            "DESCRIPTION": "Read the metamodel, search for components and UXON prototypes and validate UXON.",
             "APP": "0x11efbd2d8f0ae0babd2dc84bd653ed63",
             "INSTRUCTIONS": [
                 "// Multiline text delimited by `\n`",
                 "# Reading the metamodel",
                 "",
-                "Tools: `SearchModelComponents`, `DescribeModelComponent`, `FindMetaObject`, `GetDatabaseSchema`, `GetUxonPrototype`, `SearchUxonPrototypes`, `ValidateUxon`.",
+                "- Use `SearchComponents` to find model components available in the component registry",
+                "- Use `SearchModel`, `FindObject` and `GetComponent` to search and read configured model components: pages, objects, actions, etc.",
+                "- Use `SearchPrototypes` and `GetPrototype` to find UXON prototype classes and get their docs",
+                "- Use `ValidateUxon` to test if a UXON config would be valid",
+                "- Use `ReadModelData` to read individual data sheets from",
+                "- Use `GetSqlSchema`if you need the understand the underlying DB structure",
+                "- Use `ReadModelData` to get the raw data of a model component. While `GetComponent` combines data of different objects to give a good overview of the component, `ReadModelData` allows to see the data exactly as it is stored in the model DB.",
                 "",
-                "Use these tools to find and read model components, objects, database schemas, UXON prototypes, validation results, and stored rows. If the target is unknown, search first; request only required columns and filtered rows; validate UXON before a configured write step."
+                "If unsure, use `SearchModel` - it will show you, in which components a keyword is used."
             ],
             "CONFIG_UXON": {
                 "tools": {
-                    "SearchModelComponents": {
+                    "SearchComponents": {
+                        "alias": "axenox.GenAI.ModelComponentSearchTool",
+                        "description": "Search the component registry for available components, the metaobject describing them, selector types, prototypes, etc."
+                    },
+                    "SearchModel": {
                         "alias": "axenox.GenAI.ModelSearchTool",
-                        "description": "Find model components and usages."
+                        "description": "Search for text in UXON models across all components"
                     },
-                    "DescribeModelComponent": {
+                    "GetComponent": {
                         "alias": "axenox.GenAI.ModelComponentInfoTool",
-                        "description": "Describe a known model component."
+                        "description": "Get detailed information about any component by its alias, UID or other valid selector"
                     },
-                    "FindMetaObject": {
+                    "FindObject": {
                         "alias": "axenox.GenAI.ModelObjectInfoTool",
-                        "description": "Find an object and its attributes and relations."
+                        "description": "Get detailed information about a metaobject by alias or UID or search for object by keyword. Pass an alias or UID for reading or just a string for search-mode. "
                     },
-                    "GetDatabaseSchema": {
+                    "GetSqlSchema": {
                         "alias": "axenox.GenAI.SqlDbmlTool",
-                        "description": "Return the physical database schema as DBML."
+                        "description": "Get the DBML model of the database behind any SQL connection. Use data data address mask to filter certain table/view names"
                     },
-                    "GetUxonPrototype": {
-                        "alias": "axenox.GenAI.ModelPrototypeInfoTool",
-                        "description": "Describe a known UXON prototype."
-                    },
-                    "SearchUxonPrototypes": {
+                    "SearchPrototypes": {
                         "alias": "axenox.GenAI.ModelPrototypeSearchTool",
-                        "description": "Find UXON prototype selectors."
+                        "description": "Search available UXON prototype classes"
+                    },
+                    "GetPrototype": {
+                        "alias": "axenox.GenAI.ModelPrototypeInfoTool",
+                        "description": "Get the docs for a UXON prototype by vendor-relative path or PHP classname"
                     },
                     "ValidateUxon": {
                         "alias": "axenox.GenAI.UxonValidateTool",
                         "description": "Validate UXON and return `path`/`message` diagnostics."
+                    },
+                    "ReadModelData": {
+                        "alias": "axenox.GenAI.ModelComponentReadWriteTool",
+                        "description": "Read data of meta objects, that describe model components - e.g. `exface.Core.PAGE` is the object with data for all pages.",
+                        "allowed_operations": [
+                            "read"
+                        ]
                     }
                 }
             },
