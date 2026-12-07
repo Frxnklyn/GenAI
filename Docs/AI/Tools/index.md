@@ -53,6 +53,7 @@ the original file objects are used. Reopened conversations use the stored file s
 | List, store, or retrieve agent memory for the current user | `NotesListTool`, `NotesWriteTool`, `NotesSearchTool`, or `NotesReadTool` |
 | Read ExFace documentation | `GetDocsTool` |
 | Inspect model or UXON metadata | One of the `Model*InfoTool` tools |
+| Discover registered component types and their complete metadata | `ModelComponentSearchTool` |
 | Find context-aware UXON properties and values | `UxonAutosuggestTool` |
 | Validate generated UXON | `UxonValidateTool` |
 | Understand the menu and screens of an app | `UiOverviewTool` |
@@ -788,6 +789,31 @@ Shape example (row excerpt; strict AI calls include every field advertised for t
 **What it looks like.** The AI enters a search term, for example `search_query = "\"exface.Core.USER\""`, and receives matching usage rows.
 
 **Result and limits.** The result is a Markdown table with component, selector, name, and match location. Each component value in `SEARCH_RESULT` must correspond to a key in the Component Registry. The currently declared `rows_limit` and `rows_offset` arguments are not applied by this tool.
+
+## `ModelComponentSearchTool`
+
+**Alias:** `axenox.GenAI.ModelComponentSearchTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentSearchTool)
+
+**Purpose.** Searches the installation's combined Component Registry by component key and returns complete matching entries, including metadata contributed by installed apps.
+
+**Use when.** The agent needs to discover component types, their model objects, prototype folders, selectors, documentation links or other registered properties.
+
+**Do not use when.** To find individual model records, usage locations or PHP prototypes, use the corresponding model or prototype search tool.
+
+**Configuration.** Only common tool configuration is needed:
+
+```json
+{
+  "alias": "axenox.GenAI.ModelComponentSearchTool",
+  "name": "SearchComponents"
+}
+```
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `search_query` | No | Case-insensitive literal substring of a component key, such as `ai_` or `object`. Surrounding whitespace is ignored. Omitted, null, empty and whitespace-only queries return the entire registry. |
+
+**Result and limits.** A JSON object maps matching component keys to all their registered metadata. No matches return `{}`. Only keys are searched, not names, descriptions or nested metadata. Results are not paginated or truncated. Installation source bookkeeping (`SOURCES`) is not included. The tool reads registry metadata only; it does not read or modify model records.
 
 ## `ModelComponentInfoTool`
 

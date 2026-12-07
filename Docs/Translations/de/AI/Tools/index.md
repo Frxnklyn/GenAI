@@ -55,6 +55,7 @@ gespeicherten Dateikopien.
 | Suchen, wo Modell-Elemente referenziert sind | `ModelSearchTool` |
 | ExFace-Dokumentation lesen | `GetDocsTool` |
 | Modell- oder UXON-Metadaten untersuchen | Eines der `Model*InfoTool`-Tools |
+| Registrierte Komponententypen und ihre vollständigen Metadaten ermitteln | `ModelComponentSearchTool` |
 | Kontextabhängige UXON-Eigenschaften und Werte finden | `UxonAutosuggestTool` |
 | Erzeugtes UXON validieren | `UxonValidateTool` |
 | Menü und Bildschirme einer App verstehen | `UiOverviewTool` |
@@ -794,6 +795,31 @@ Formbeispiel (Zeilenausschnitt; strikte KI-Aufrufe enthalten jedes angebotene Ob
 **So sieht es aus.** Die KI gibt einen Suchbegriff ein, zum Beispiel `search_query = "\"exface.Core.USER\""`, und bekommt dazu passende Verwendungs-Trefferzeilen zurück.
 
 **Ergebnis und Grenzen.** Das Ergebnis ist eine Markdown-Tabelle mit Komponente, Selektor, Name und Fundstelle. Jeder Komponentenwert in `SEARCH_RESULT` muss einem Schlüssel in der Component Registry entsprechen. Die derzeit deklarierten Argumente `rows_limit` und `rows_offset` werden von diesem Tool nicht angewendet.
+
+## `ModelComponentSearchTool`
+
+**Alias:** `axenox.GenAI.ModelComponentSearchTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentSearchTool)
+
+**Zweck.** Durchsucht die kombinierte Component Registry der Installation nach Komponentenschlüsseln und gibt vollständige Treffer einschließlich der Metadaten installierter Apps zurück.
+
+**Verwenden, wenn.** Der Agent Komponententypen, ihre Modellobjekte, Prototypordner, Selektoren, Dokumentationslinks oder andere registrierte Eigenschaften ermitteln soll.
+
+**Nicht verwenden, wenn.** Für einzelne Modelldatensätze, Verwendungsstellen oder PHP-Prototypen das entsprechende Modell- oder Prototypsuchtool verwenden.
+
+**Konfiguration.** Es ist nur die allgemeine Tool-Konfiguration nötig:
+
+```json
+{
+  "alias": "axenox.GenAI.ModelComponentSearchTool",
+  "name": "SearchComponents"
+}
+```
+
+| Argument | Erforderlich | Beschreibung |
+| --- | --- | --- |
+| `search_query` | Nein | Wörtlicher Teil eines Komponentenschlüssels, etwa `ai_` oder `object`, ohne Beachtung der Groß-/Kleinschreibung. Umgebende Leerzeichen werden entfernt. Fehlende, nullwertige, leere oder nur aus Leerraum bestehende Abfragen liefern die gesamte Registry. |
+
+**Ergebnis und Grenzen.** Ein JSON-Objekt ordnet passenden Komponentenschlüsseln alle registrierten Metadaten zu. Ohne Treffer wird `{}` zurückgegeben. Nur Schlüssel werden durchsucht, nicht Namen, Beschreibungen oder verschachtelte Metadaten. Ergebnisse werden weder paginiert noch gekürzt. Die Quellenverwaltung der Installation (`SOURCES`) ist nicht enthalten. Das Tool liest nur Registry-Metadaten; Modelldatensätze werden weder gelesen noch geändert.
 
 ## `ModelComponentInfoTool`
 
