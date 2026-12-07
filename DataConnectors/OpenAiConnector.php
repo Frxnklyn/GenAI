@@ -9,6 +9,7 @@ use axenox\GenAI\Interfaces\AiConnectorInterface;
 use axenox\GenAI\Interfaces\HttpRequestAdapterInterface;
 use axenox\GenAI\Interfaces\HttpResponseAdapterInterface;
 use axenox\GenAI\Exceptions\AiTimeoutError;
+use axenox\GenAI\Events\OnAiRequestWaitEvent;
 use exface\Core\CommonLogic\AbstractDataConnector;
 use axenox\GenAI\Interfaces\AiQueryInterface;
 use exface\Core\CommonLogic\UxonObject;
@@ -30,6 +31,9 @@ use GuzzleHttp\Psr7\Request;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use GuzzleHttp\Client;
+use GuzzleHttp\Handler\CurlMultiHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Promise\Utils as PromiseUtils;
 use exface\Core\Exceptions\DataSources\DataConnectionFailedError;
 
 /**
@@ -135,6 +139,14 @@ class OpenAiConnector extends AbstractDataConnector implements AiConnectorInterf
             $options['timeout'] = $remaining;
         }
         try {
+            // Let a streaming UI listener supply a keep-alive callback for the provider wait.
+            // With a callback, pump the request cooperatively so it can emit browser heartbeats;
+            // otherwise retain the ordinary blocking transport. This does not stream LLM output.
+            $wait = new OnAiRequestWaitEvent($this);
+            $this->getWorkbench()->eventManager()->dispatch($wait);
+            if ($wait->getHeartbeatCallback() !== null) {
+                return $this->sendRequestWithHeartbeats($request, $options, $wait->getHeartbeatCallback());
+            }
             return $client->send($request, $options);
         } catch (ConnectException | RequestException $error) {
             if ($deadline !== null && (
@@ -143,7 +155,59 @@ class OpenAiConnector extends AbstractDataConnector implements AiConnectorInterf
             )) {
                 throw new AiTimeoutError('AI agent thinking time limit reached.', null, $error);
             }
+
             throw $error;
+        }
+    }
+
+    /**
+     * Pumps cURL outside native callbacks so heartbeat listeners may suspend safely.
+     *
+     * Provider responses remain buffered JSON; only the browser-facing transport is streamed.
+     *
+     * @param RequestInterface $request
+     * @param array<string, mixed> $options
+     * @param callable(): void $heartbeat
+     * @return ResponseInterface
+     */
+    protected function sendRequestWithHeartbeats(RequestInterface $request, array $options, callable $heartbeat) : ResponseInterface
+    {
+        if (! function_exists('curl_multi_init')) {
+            throw new DataConnectionConfigurationError($this, 'AI chat streaming requires the PHP cURL extension.');
+        }
+        // Use a dedicated cURL-multi pump rather than blocking in Client::send(). Its select wait
+        // is limited to 250 ms so this PHP execution can regularly check the heartbeat clock.
+        // Replacing the request handler ensures tick() below drives this particular request;
+        // the client's other defaults and the remaining prompt timeout in $options still apply.
+        $handler = new CurlMultiHandler(['select_timeout' => 0.25]);
+        $options['handler'] = HandlerStack::create($handler);
+        // Start the provider request and keep its promise pending while we drive the transport.
+        // This is cooperative I/O in the same PHP request, not a worker or provider token stream.
+        $promise = $this->getClient()->sendAsync($request, $options);
+        // A monotonic clock avoids heartbeat timing changes caused by wall-clock adjustments.
+        $nextHeartbeat = hrtime(true) / 1e9 + 10;
+        try {
+            while ($promise->getState() === 'pending') {
+                // Advance network I/O, then run queued promise callbacks so completed or failed
+                // requests settle before deciding whether another heartbeat is needed.
+                $handler->tick();
+                PromiseUtils::queue()->run();
+                if ($promise->getState() === 'pending' && hrtime(true) / 1e9 >= $nextHeartbeat) {
+                    // Run outside cURL/native callbacks: the facade's heartbeat emits an SSE frame
+                    // and suspends the Fiber until the response body is read again. cURL progresses
+                    // only when this loop resumes. Schedule from resume time to avoid catch-up bursts.
+                    $heartbeat();
+                    $nextHeartbeat = hrtime(true) / 1e9 + 10;
+                }
+            }
+            // The promise has settled: return its complete HTTP response or rethrow its rejection.
+            return $promise->wait();
+        } finally {
+            if ($promise->getState() === 'pending') {
+                // A heartbeat failure or stream-close cancellation can unwind the loop before the
+                // provider finishes. Cancel its promise to release the pending transport resources.
+                $promise->cancel();
+            }
         }
     }
     

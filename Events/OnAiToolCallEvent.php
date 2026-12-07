@@ -2,7 +2,10 @@
 namespace axenox\GenAI\Events;
 
 use axenox\GenAI\Interfaces\AiToolResultInterface;
+use axenox\GenAI\Interfaces\AiToolCallInterface;
+use axenox\GenAI\Interfaces\AiToolInterface;
 use exface\Core\Events\AbstractEvent;
+use exface\Core\Interfaces\Tasks\TaskInterface;
 
 /**
  * Reports the outcome of an AI tool execution, including failures.
@@ -20,25 +23,60 @@ use exface\Core\Events\AbstractEvent;
  * observers should check isError(). Exceptions thrown by after-listeners are operational errors of
  * the handler, not execution exceptions, and do not replace the tool result. Standard event dispatch
  * still stops at the first throwing listener.
+ * 
+ * @event axenox.GenAI.OnAiToolCall
  */
 class OnAiToolCallEvent extends AbstractEvent
 {
+    private AiToolInterface $tool;
+    private AiToolCallInterface $call;
     private AiToolResultInterface $result;
     private ?float $durationMs;
     private ?\Throwable $exception;
 
     /**
-     * Creates an outcome event while preserving the existing result/duration constructor arguments.
+     * Creates an outcome event for a retained invocation, optionally associated with its owning task.
      *
+     * @param AiToolInterface $tool The configured instance selected for execution.
+     * @param AiToolCallInterface $call Retained invocation identity.
      * @param AiToolResultInterface $result
+     * @param TaskInterface|null $task Task owning this invocation.
      * @param float|null $durationMs
      * @param \Throwable|null $exception
      */
-    public function __construct(AiToolResultInterface $result, ?float $durationMs = null, ?\Throwable $exception = null)
+    public function __construct(AiToolInterface $tool, AiToolCallInterface $call, AiToolResultInterface $result, private ?TaskInterface $task = null, ?float $durationMs = null, ?\Throwable $exception = null)
     {
+        $this->tool = $tool;
+        $this->call = $call;
         $this->result = $result;
         $this->durationMs = $durationMs;
         $this->exception = $exception;
+    }
+
+    /**
+     * Returns the same configured tool instance exposed by the before-event.
+     *
+     * @return AiToolInterface
+     */
+    public function getTool() : AiToolInterface
+    {
+        return $this->tool;
+    }
+
+    /**
+     * @return AiToolCallInterface
+     */
+    public function getCall() : AiToolCallInterface
+    {
+        return $this->call;
+    }
+
+    /**
+     * @return TaskInterface|null
+     */
+    public function getTask() : ?TaskInterface
+    {
+        return $this->task;
     }
 
     /**
@@ -87,7 +125,7 @@ class OnAiToolCallEvent extends AbstractEvent
      */
     public function getWorkbench()
     {
-        return $this->result->getWorkbench();
+        return $this->tool->getWorkbench();
     }
 
     /**

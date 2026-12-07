@@ -11,12 +11,14 @@ use axenox\GenAI\Exceptions\AiConceptRenderingError;
 use axenox\GenAI\Exceptions\AiPromptError;
 use axenox\GenAI\Exceptions\AiToolRuntimeError;
 use axenox\GenAI\Exceptions\AiTimeoutError;
+use axenox\GenAI\Events\OnAiQueryResponseReceivedEvent;
 use axenox\GenAI\Interfaces\AiConceptInterface;
 use axenox\GenAI\Interfaces\AiConversationInterface;
 use axenox\GenAI\Uxon\AiAgentUxonSchema;
 use exface\Core\CommonLogic\UxonObject;
 use axenox\GenAI\Factories\AiFactory;
 use exface\Core\DataTypes\BooleanDataType;
+use exface\Core\DataTypes\DateTimeDataType;
 use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\Exceptions\UnexpectedValueException;
 use exface\Core\Factories\DataConnectionFactory;
@@ -24,6 +26,7 @@ use axenox\GenAI\Interfaces\AiAgentInterface;
 use axenox\GenAI\Interfaces\AiConnectorInterface;
 use axenox\GenAI\Interfaces\AiPromptInterface;
 use axenox\GenAI\Interfaces\AiResponseInterface;
+use exface\Core\Formulas\DateTime;
 use exface\Core\Interfaces\AppInterface;
 use axenox\GenAI\Interfaces\AiQueryInterface;
 use exface\Core\Templates\BracketHashStringTemplateRenderer;
@@ -193,7 +196,7 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
         }
         
         try {
-            $performedQuery = $this->handleToolCalls($prompt, $performedQuery, $conversation);
+            $queryWithFinalResponse = $this->handleToolCalls($prompt, $performedQuery, $conversation);
         } catch (\Throwable $e){
             if (! $e instanceof AiToolRuntimeError) {
                 $e = new AiPromptError($this, $prompt, 'Failed to call AI tools. ' . $e->getMessage(), null, $e);
@@ -201,8 +204,8 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
             throw $conversation->saveError($e, $this->getTools(), $this->getResponseJsonSchema());
         }
         try {
-            $conversation->saveResponse($performedQuery);
-            $response = $this->parseDataQueryResponse($prompt, $performedQuery, $conversation->getConversationId());
+            $conversation->saveResponse($queryWithFinalResponse);
+            $response = $this->parseDataQueryResponse($prompt, $queryWithFinalResponse, $conversation->getConversationId());
             $response->setConversation($conversation, $conversation->getGeneratedMessages());
             return $response;
         } catch (\Throwable $e) {
@@ -251,18 +254,39 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
     }
 
     /**
-     * Coordinates committed batch/detail evidence around the shared invocation lifecycle.
+     * Processes tool-call batches in an LLM response and sends their results back to the LLM.
+     *
+     * When an LLM response to a connection query contains tool call requests, this method will invoke the
+     * tools and send a new query with the results back to the LLM. This repeats in a loop while
+     * responses contain tool calls, subject to the thinking deadline and maximum number of tool rounds.
+     *
+     * This method also coordinates conversation and tool-log persistence around the shared invocation lifecycle:
+     * Each received response emits OnAiQueryResponseReceivedEvent before persistence or execution,
+     * including the final response without tool calls.
+     *
+     * 1. Each LLM response containing a tool-call batch is saved as a separate conversation message.
+     * 2. A separate tool-log entry is attempted before processing each call within the thinking deadline.
+     * 3. The tool-log entry, if saved, is updated with the call's result, including ordinary tool failures.
+     * 4. After processing the batch, its conversation message is updated with one result per call,
+     *    including failure results for calls skipped because a limit was reached.
+     *
+     * Tool-log and batch-result persistence errors are reported as operational errors. Cancellation
+     * or another exception that aborts the batch can prevent its completion and the next LLM query.
      * 
-     * @throws AiPromptError
      * @param AiPromptInterface $prompt
      * @param AiQueryInterface $performedQuery
      * @param AiConversationInterface $conversation
      * @return AiQueryInterface
+     * @throws AiPromptError|\Throwable
      */
     protected function handleToolCalls(AiPromptInterface $prompt, AiQueryInterface $performedQuery, AiConversationInterface $conversation) : AiQueryInterface
     {
         $numberOfCallResponses = 0;
-        while ($performedQuery->hasToolCalls()) {
+        while (true) {
+            $this->workbench->eventManager()->dispatch(new OnAiQueryResponseReceivedEvent($prompt, $performedQuery));
+            if (! $performedQuery->hasToolCalls()) {
+                break;
+            }
             $numberOfCallResponses++;
             $aliases = [];
             foreach ($this->getTools() as $tool) {
@@ -293,7 +317,7 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
                     continue;
                 }
                 $recordId = null;
-                $started = date('Y-m-d H:i:s');
+                $started = DateTimeDataType::now();
                 try {
                     $recordId = $conversation->saveToolCallStart($messageId, $call, ['started_on' => $started]);
                 } catch (\Throwable $error) {
@@ -309,7 +333,7 @@ class GenericAssistant extends AbstractAiTaskHandler implements AiAgentInterface
                     $error->setLogLevel(\exface\Core\Interfaces\Log\LoggerInterface::WARNING);
                     $result = (new AiToolResultString($this->workbench, '', null, [], [$error]))->setFailed(true);
                 }
-                $finished = date('Y-m-d H:i:s');
+                $finished = DateTimeDataType::now();
                 $results[$call->getCallId()] = $result;
                 $timing[$call->getCallId()] = [
                     'started_on' => $started, 'finished_on' => $finished,

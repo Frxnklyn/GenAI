@@ -10,6 +10,7 @@ use exface\Core\CommonLogic\ContextManager;
 use exface\Core\CommonLogic\Selectors\FacadeSelector;
 use exface\Core\CommonLogic\Workbench;
 use exface\Core\Exceptions\Facades\HttpFacadeRoutingError;
+use exface\Core\Interfaces\Log\LoggerInterface;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\ServerRequest;
 use PHPUnit\Framework\TestCase;
@@ -61,8 +62,12 @@ final class AiChatHistoryTest extends TestCase
      */
     public function testHistoryRouteRejectsInvalidRequestsWithoutResolvingAnAgent() : void
     {
+        $workbench = new Workbench(['SERVER.INSTALLATION_NAME' => 'chat-history-validation-test']);
+        $logger = $this->createMock(LoggerInterface::class);
+        $logger->expects(self::exactly(2))->method('logException');
+        (new ReflectionProperty(Workbench::class, 'logger'))->setValue($workbench, $logger);
         $facade = $this->getMockBuilder(AiChatFacade::class)
-            ->disableOriginalConstructor()
+            ->setConstructorArgs([new FacadeSelector($workbench, AiChatFacade::class)])
             ->onlyMethods(['findAgent', 'buildHeadersCommon'])
             ->getMock();
         $facade->expects(self::never())->method('findAgent');

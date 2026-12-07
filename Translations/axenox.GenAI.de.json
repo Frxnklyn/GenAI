@@ -9,5 +9,11 @@
     "WIDGET.AICHAT.RESUME_SELECTED_HINT": "Die ausgewählte Unterhaltung in diesen Chat laden.",
     "WIDGET.AICHAT.RESUME_ERROR": "Diese Unterhaltung konnte nicht geladen werden. Versuchen Sie es erneut, wählen Sie eine andere Unterhaltung oder starten Sie einen neuen Chat.",
     "WIDGET.AICHAT.LOG_ID": "Protokoll-ID",
-    "WIDGET.AICHAT.HISTORY_LOADING": "Unterhaltung wird geladen..."
+    "WIDGET.AICHAT.HISTORY_LOADING": "Unterhaltung wird geladen...",
+    "WIDGET.AICHAT.STREAM_THINKING": "Denkt nach",
+    "WIDGET.AICHAT.STREAM_WORKING": "Arbeitet",
+    "WIDGET.AICHAT.STREAM_COMPLETED": "Tool-Aufrufe abgeschlossen",
+    "WIDGET.AICHAT.STREAM_RUNNING": "Ausgeführte Tools",
+    "WIDGET.AICHAT.STREAM_FAILED": "fehlgeschlagen",
+    "WIDGET.AICHAT.STREAM_ERROR": "Die Verbindung zum Agenten wurde unterbrochen. Laden Sie die gespeicherte Unterhaltung, um ihren Zustand vor einer weiteren Anfrage zu prüfen."
 }

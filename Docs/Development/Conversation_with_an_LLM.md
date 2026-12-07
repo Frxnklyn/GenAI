@@ -1,5 +1,7 @@
 # Talking to an LLM
 
+[Deutsch](../Translations/de/Development/Conversation_with_an_LLM.md)
+
 This page is a short overview for developers. It explains how an agent talks to an LLM, which classes are involved and what each of them is responsible for. Details are documented in [AI agents](../AI/Agents/index.md#messages-queries-and-api-adapters) and [Conversations](../AI/Conversations/index.md).
 
 ## Transparency comes first

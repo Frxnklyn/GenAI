@@ -69,27 +69,30 @@ final class AiChatEffectsTest extends TestCase
         $agent = $this->createMock(AiAgentInterface::class);
         $agent->method('handle')->willReturnCallback(static function () use ($workbench, $sheet, $outsideSheet, $transaction, $tool, $result, $answer, $fail) {
             $events = $workbench->eventManager();
+            $outerCall = new AiToolCall('write', 'outer', []);
+            $nestedCall = new AiToolCall('write', 'nested', []);
+            $nextCall = new AiToolCall('write', 'next', []);
             $events->dispatch(new OnCreateDataEvent($outsideSheet, $transaction, 1));
-            $events->dispatch(new OnBeforeAiToolCallEvent($tool));
-            $events->dispatch(new OnBeforeAiToolCallEvent($tool));
+            $events->dispatch(new OnBeforeAiToolCallEvent($tool, $outerCall));
+            $events->dispatch(new OnBeforeAiToolCallEvent($tool, $nestedCall));
             $events->dispatch(new OnDeleteDataEvent($sheet, $transaction, 1));
-            $events->dispatch(new OnAiToolCallEvent($result));
+            $events->dispatch(new OnAiToolCallEvent($tool, $nestedCall, $result));
             self::assertNotEmpty($events->getListeners(OnUpdateDataEvent::getEventName()));
             $events->dispatch(new OnUpdateDataEvent($sheet, $transaction, 1));
-            $events->dispatch(new OnAiToolCallEvent($result));
+            $events->dispatch(new OnAiToolCallEvent($tool, $outerCall, $result));
             self::assertSame([], $events->getListeners(OnUpdateDataEvent::getEventName()));
-            $events->dispatch(new OnBeforeAiToolCallEvent($tool));
+            $events->dispatch(new OnBeforeAiToolCallEvent($tool, $nextCall));
             $events->dispatch(new OnDeleteDataEvent($sheet, $transaction, 1));
             if ($fail) {
                 $error = new \RuntimeException('Reply failed after writing');
                 $events->dispatch(new OnAiToolCallEvent(
-                    (new AiToolResultString($workbench))->setFailed(true), null, $error
+                    $tool, $nextCall, (new AiToolResultString($workbench))->setFailed(true), null, null, $error
                 ));
                 self::assertSame([], $events->getListeners(OnUpdateDataEvent::getEventName()));
                 $events->dispatch(new OnUpdateDataEvent($outsideSheet, $transaction, 1));
                 throw $error;
             }
-            $events->dispatch(new OnAiToolCallEvent($result));
+            $events->dispatch(new OnAiToolCallEvent($tool, $nextCall, $result));
             $events->dispatch(new OnUpdateDataEvent($outsideSheet, $transaction, 1));
             return $answer;
         });
@@ -162,9 +165,10 @@ final class AiChatEffectsTest extends TestCase
         $answer = $this->createMock(AiResponseInterface::class);
         $agent = $this->createMock(AiAgentInterface::class);
         $agent->method('handle')->willReturnCallback(static function () use ($workbench, $tool, $brokenEvent, $answer) {
-            $workbench->eventManager()->dispatch(new OnBeforeAiToolCallEvent($tool));
+            $call = new AiToolCall('write', 'call', []);
+            $workbench->eventManager()->dispatch(new OnBeforeAiToolCallEvent($tool, $call));
             $workbench->eventManager()->dispatch($brokenEvent);
-            $workbench->eventManager()->dispatch(new OnAiToolCallEvent(new AiToolResultString($workbench)));
+            $workbench->eventManager()->dispatch(new OnAiToolCallEvent($tool, $call, new AiToolResultString($workbench)));
             return $answer;
         });
         $facade = new AiChatFacade(new FacadeSelector($workbench, AiChatFacade::class));
@@ -175,9 +179,10 @@ final class AiChatEffectsTest extends TestCase
 
         $readAgent = $this->createMock(AiAgentInterface::class);
         $readAgent->method('handle')->willReturnCallback(static function () use ($workbench, $tool, $sheet, $answer) {
-            $workbench->eventManager()->dispatch(new OnBeforeAiToolCallEvent($tool));
+            $call = new AiToolCall('read', 'call', []);
+            $workbench->eventManager()->dispatch(new OnBeforeAiToolCallEvent($tool, $call));
             $workbench->eventManager()->dispatch(new OnReadDataEvent($sheet, null, 0, 1));
-            $workbench->eventManager()->dispatch(new OnAiToolCallEvent(new AiToolResultString($workbench)));
+            $workbench->eventManager()->dispatch(new OnAiToolCallEvent($tool, $call, new AiToolResultString($workbench)));
             return $answer;
         });
         self::assertSame($answer, $handle->invokeArgs($facade, [$readAgent, new AiPrompt($workbench), &$effects]));

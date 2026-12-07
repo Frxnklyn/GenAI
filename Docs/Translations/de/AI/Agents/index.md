@@ -27,6 +27,11 @@ Konversationsgruppierung, Inaktivitätszeitfenster, Entwicklungsmodus und Chat-I
 
 ## Gemeinsamer Konversationsverlauf
 
+`GenericAssistant` sendet `OnAiQueryResponseReceivedEvent` fuer jede empfangene Antwort vor
+Antwortspeicherung oder Tool-Ausfuehrung. Listener erhalten den Prompt und die zurueckgegebene
+Query, auch bei Antworten ohne Tools. [UI-Streaming](../../Development/Streaming_messages_to_UI.md#ausführung-und-transport)
+beschreibt den Event-Vertrag und die Fortschrittsanzeige.
+
 Agenten und MCP-Endpunkte verwenden dasselbe autorisierte Protokoll, gebunden an die genaue
 Handler-Version und den angemeldeten Benutzer. `TYPE` unterscheidet `agent` und `mcp`;
 `TOPIC_ID` dient nur der externen Zuordnung, niemals als Zugangsberechtigung. Der
@@ -210,6 +215,8 @@ Bereits laufende Tools werden nicht unterbrochen. Fertige Ergebnisse bleiben erh
 nicht gestartete Tools werden ausdruecklich als nicht ausgefuehrt protokolliert, damit das Modell
 sie beim Fortsetzen erneut anfordern kann. Das harte PHP-Ausfuehrungslimit enthaelt zusaetzlich
 30 Sekunden zum Speichern und Zurueckgeben der Timeout-Meldung.
+Das AIChat-Widget verwendet [UI-Fortschrittsstreaming](../../Development/Streaming_messages_to_UI.md),
+um Tool-/Modell-Runden sichtbar und Anbieter-Wartezeiten aktiv zu halten, ohne das Zeitbudget zu ändern.
 Dies ist kein Budget fuer Reasoning-Tokens des Modells. Separate Webserver- und Proxy-Timeouts
 oder ein einzelnes blockierendes Tool beziehungsweise eine Prompt-Vorbereitung, die das harte
 Limit ueberschreiten, koennen eine Anfrage weiterhin vor der Fortsetzungsmeldung beenden.

@@ -150,10 +150,9 @@ final class AIChatToolbarTest extends TestCase
         [$new, $continue, $rate] = $chat->getToolbarMain()->getButtons();
         self::assertSame('Neuer Chat', $new->getCaption());
         self::assertSame('Chat laden', $continue->getCaption());
-        self::assertSame('Bewerten', $rate->getCaption());
+        self::assertSame('axenox.GenAI.AiConversationRateDialog', $rate->getActionAlias());
         self::assertSame('Einen neuen Chat starten, ohne die aktuelle Unterhaltung zu löschen.', $new->getHint(false));
-        self::assertSame('Ihre gespeicherten Unterhaltungen mit diesem Agenten anzeigen.', $continue->getHint(false));
-        self::assertSame('Diese Unterhaltung bewerten oder die vorhandene Bewertung bearbeiten.', $rate->getHint(false));
+        self::assertSame('Ihre vorherigen Unterhaltungen mit diesem Agenten anzeigen.', $continue->getHint(false));
 
         $action = (new ReflectionProperty(\exface\Core\Widgets\Button::class, 'action_uxon'))->getValue($continue)->toArray();
         self::assertSame('Chat laden', $action['widget']['caption']);

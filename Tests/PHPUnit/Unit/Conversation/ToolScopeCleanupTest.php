@@ -39,7 +39,9 @@ final class ToolScopeCleanupTest extends TestCase
             $tool->expects(self::once())->method('invoke')->willReturn($expected);
         }
         $cleanups = 0;
-        $before = static function () use ($preparationFails) : void {
+        $beforeEvent = null;
+        $before = static function (OnBeforeAiToolCallEvent $event) use ($preparationFails, &$beforeEvent) : void {
+            $beforeEvent = $event;
             if ($preparationFails) {
                 throw new \RuntimeException('Preparation failed');
             }
@@ -54,13 +56,15 @@ final class ToolScopeCleanupTest extends TestCase
             throw new \RuntimeException('Result observer failed');
         };
         $handler = $this->createHandler($workbench, $tool);
+        $task = new GenericTask($workbench);
+        $call = new AiToolCall('tool', 'call', []);
         try {
             $workbench->eventManager()->addListener(OnBeforeAiToolCallEvent::getEventName(), $before);
             $workbench->eventManager()->addListener(OnAiToolCallEvent::getEventName(), $after);
             $workbench->eventManager()->addListener(
                 OnAiToolCallEvent::getEventName(), $cleanup, (int) EventManagerInterface::PRIORITY_MAX
             );
-            $result = $handler->callTool(new GenericTask($workbench), new AiToolCall('tool', 'call', []));
+            $result = $handler->callTool($task, $call);
         } finally {
             $workbench->eventManager()->removeListener(OnBeforeAiToolCallEvent::getEventName(), $before);
             $workbench->eventManager()->removeListener(OnAiToolCallEvent::getEventName(), $after);
@@ -69,6 +73,13 @@ final class ToolScopeCleanupTest extends TestCase
         self::assertSame(1, $cleanups);
         self::assertSame($preparationFails || $invocationFails, $result->isFailed());
         self::assertInstanceOf(OnAiToolCallEvent::class, $outcome);
+        self::assertInstanceOf(OnBeforeAiToolCallEvent::class, $beforeEvent);
+        self::assertSame($tool, $beforeEvent->getTool());
+        self::assertSame($call, $beforeEvent->getCall());
+        self::assertSame($task, $beforeEvent->getTask());
+        self::assertSame($tool, $outcome->getTool());
+        self::assertSame($call, $outcome->getCall());
+        self::assertSame($task, $outcome->getTask());
         self::assertSame($result, $outcome->getResult());
         self::assertSame($result->isFailed(), $outcome->isError());
         self::assertSame($result->getDurationMs(), $outcome->getDurationMs());

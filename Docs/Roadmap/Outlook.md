@@ -1,5 +1,7 @@
 # Outlook
 
+[Deutsch](../Translations/de/Roadmap/Outlook.md)
+
 The following features are not scheduled yet, but were used to verify the selected structures. They are sketched here to check that the refactored model supports them without breaking its rules.
 
 ## Conversation summaries
@@ -48,7 +50,7 @@ Sketch:
 - The response adapter reports readable reasoning as plain text through the query (e.g. `getReasoningText()`), and native continuation data as adapter data on the response message.
 - `saveResponse()` / `saveToolCalls()` save a `REASONING` message directly before the response message.
 - `AiResponse` exposes the reasoning of the current turn. The `AiChat` widget renders it as a collapsible "Thinking" block above the answer, including after reloads.
-- Showing reasoning **while** the model is still working requires streaming responses, which GenAI does not support yet. Until then, reasoning is shown when the response arrives.
+- [UI progress streaming](../Development/Streaming_messages_to_UI.md) already supports replaceable tool-batch messages and heartbeats. Showing reasoning **while** the model is still working additionally requires provider response streaming, which GenAI does not support yet. The UI transport can be reused for it.
 - Reasoning text is treated like other message content regarding permissions and retention.
 
 ## Questions and confirmations

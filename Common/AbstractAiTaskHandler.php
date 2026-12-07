@@ -20,6 +20,7 @@ use exface\Core\Widgets\DebugMessage;
 use axenox\GenAI\Events\OnBeforeAiToolCallEvent;
 use axenox\GenAI\Events\OnAiToolCallEvent;
 use axenox\GenAI\Exceptions\AiToolCriticalError;
+use axenox\GenAI\Exceptions\AiRequestCancelledError;
 use axenox\GenAI\Interfaces\AiToolCallInterface;
 use axenox\GenAI\Interfaces\AiToolResultInterface;
 use exface\Core\Exceptions\RuntimeException;
@@ -101,6 +102,7 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
         $tool = null;
         $toolCallStarted = false;
         $exception = null;
+        $cancellation = null;
         try {
             foreach ($this->getTools() as $candidate) {
                 if ($candidate->getName() === $call->getToolName()) {
@@ -120,6 +122,9 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
             try {
                 $arguments = $tool->normalizeArguments($call->getArguments());
             } catch (\Throwable $error) {
+                if ($error instanceof AiRequestCancelledError) {
+                    throw $error;
+                }
                 $warning = new RuntimeException('Invalid arguments for "' . $call->getToolName() . '": ' . $error->getMessage(), null, $error);
                 $warning->setLogLevel(LoggerInterface::WARNING);
                 $result = (new AiToolResultString($this->workbench, '', null, [], [$warning]))
@@ -134,10 +139,12 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
             $toolCallStarted = true;
             // Fire the OnBeforeAiToolCall event right before invokation. 
             // From now on, we should not leave the method without firing an OnAiToolCallEvent.
-            $this->workbench->eventManager()->dispatch(new OnBeforeAiToolCallEvent($tool));
+            $this->workbench->eventManager()->dispatch(new OnBeforeAiToolCallEvent($tool, $call, $task));
             $result = $tool->invoke($this, $task, $arguments);
         } catch (\Throwable $error) {
-            if ($tool !== null && !$error instanceof AiToolCriticalError) {
+            if ($error instanceof AiRequestCancelledError) {
+                $cancellation = $error;
+            } elseif ($tool !== null && !$error instanceof AiToolCriticalError) {
                 $error = new AiToolCriticalError(
                     $tool, $task, $error->getMessage(), null, $error
                 );
@@ -155,10 +162,17 @@ abstract class AbstractAiTaskHandler implements AiTaskHandlerInterface
         $result->setDurationMs((hrtime(true) - $started) / 1000000);
         if ($toolCallStarted) {
             try {
-                $this->workbench->eventManager()->dispatch(new OnAiToolCallEvent($result, $result->getDurationMs(), $exception));
+                $this->workbench->eventManager()->dispatch(new OnAiToolCallEvent($tool, $call, $result, $task, $result->getDurationMs(), $exception));
             } catch (\Throwable $error) {
-                $this->toolOperationalErrors[] = $error;
+                if ($error instanceof AiRequestCancelledError) {
+                    $cancellation = $error;
+                } else {
+                    $this->toolOperationalErrors[] = $error;
+                }
             }
+        }
+        if ($cancellation !== null) {
+            throw $cancellation;
         }
         return $result;
     }

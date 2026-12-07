@@ -4,6 +4,11 @@
 
 Mit dem Widget `AIChat` können Benutzer direkt auf einer Seite oder in einem Dialog mit einem KI-Agenten chatten. Das Widget basiert auf Deep Chat und verwendet Markian zur Darstellung von Markdown. Benutzernachrichten erscheinen in Sprechblasen, Antworten des Agenten als normaler Text.
 
+Lange Anfragen verwenden [gestreamte UI-Nachrichten](Streaming_messages_to_UI.md): Eine temporäre
+Zusammenfassung und der aktuelle Tool-Batch werden durch den nächsten Batch oder die endgültige
+Antwort ersetzt. Heartbeats halten die Verbindung während Anbieter-Wartezeiten aktiv, ohne
+Transkriptnachrichten hinzuzufügen. LLM-Reasoning wird noch nicht gestreamt.
+
 Mit `intro_message` zeigen Sie zu Beginn jeder neuen Unterhaltung Markdown als einfaches Blockzitat ohne Hinweis-Titel an.
 
 Die Kopierbuttons an Codeblöcken werden vom Markian Viewer bereitgestellt; der Chat fügt keine eigenen Buttons hinzu.

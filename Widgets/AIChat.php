@@ -551,6 +551,13 @@ JS;
             'Log-ID',
             JSON_HEX_TAG | JSON_THROW_ON_ERROR
         );
+        $streamLabels = [];
+        foreach (['thinking', 'working', 'completed', 'running', 'failed', 'error'] as $label) {
+            $streamLabels[$label] = $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator()
+                ->translate('WIDGET.AICHAT.STREAM_' . strtoupper($label));
+        }
+        $streamLabels['logId'] = 'Log-ID';
+        $streamLabelsJs = json_encode($streamLabels, JSON_HEX_TAG | JSON_THROW_ON_ERROR);
         $requestDataJs = '';
         if ($this->isBoundToAttribute()) {
             $objectId = json_encode($this->getMetaObject()->getId());
@@ -617,6 +624,7 @@ JS;
                     return requestDetails;
                 };
                 chat.responseInterceptor = (message) => {
+                    if (message.custom?.exfProgress) return message;
                     try {
                         const aEffects = Array.isArray(message.effects) ? message.effects : [];
                         if (aEffects.length > 0) {
@@ -638,7 +646,14 @@ JS;
                     if (message.conversation) {
                         conversationId = message.conversation;
                     }
+                    if (chat.connect?.stream) return message;
                     return [message, ...(Array.isArray(message.additionalMessages) ? message.additionalMessages : [])];
+                };
+                const oConnect = JSON.parse(chat.getAttribute('connect'));
+                chat.connect = {
+                    ...oConnect,
+                    stream: true,
+                    handler: window.exfAiChatStreaming.createStreamingHandler(chat, oConnect, {$streamLabelsJs})
                 };
                 function replaceChat(nextAgent, uid = null, messages = null, resolvedAgent = nextAgent) {
                     if (chat !== activeChat || !chat.isConnected) return;

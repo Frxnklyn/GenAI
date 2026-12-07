@@ -42,6 +42,24 @@ exf-ai-markdown .markian-document > :last-child {
     padding: 0;
 }
 
+.exf-aichat-progress,
+.exf-aichat-progress exf-ai-markdown .markian-viewer {
+    color: var(--exf-ai-progress-color, #757575);
+    --markian-text: var(--exf-ai-progress-color, #757575);
+}
+
+.exf-aichat-progress exf-ai-markdown .markian-document {
+    /* Facades style this exposed part, sometimes with !important. Keep background activity distinct. */
+    font-size: 11px !important;
+    color: var(--exf-ai-progress-color, #757575) !important;
+}
+
+.exf-aichat-progress exf-ai-markdown .markian-document code {
+    font-size: inherit;
+    color: inherit;
+    background: transparent;
+}
+
 .message-bubble.error-message-text {
     box-sizing: border-box;
     width: 100%;

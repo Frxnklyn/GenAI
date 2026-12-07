@@ -4,6 +4,10 @@
 
 The app includes a special chat widget called `AIChat`. It is facade agnostic chat widget build with the DeepChat library.
 
+Long-running turns use [streamed UI messages](Streaming_messages_to_UI.md): a temporary summary and
+the current tool batch are replaced by the next batch or final answer. Provider-wait heartbeats keep
+the connection active without adding transcript messages. This does not yet stream LLM reasoning.
+
 ## Look & feel
 
 Set `intro_message` to show Markdown in a plain blockquote, without a callout label, at the start of each new conversation.

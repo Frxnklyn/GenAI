@@ -26,6 +26,11 @@ conversation grouping, inactivity timeouts, development mode and client chat ide
 
 ## Shared conversation history
 
+`GenericAssistant` emits `OnAiQueryResponseReceivedEvent` for every received response, before
+response persistence or tool execution. Listeners receive the owning prompt and the returned
+query, including answers without tools. See [UI streaming](../../Development/Streaming_messages_to_UI.md#execution-and-transport)
+for the event contract and progress integration.
+
 Agents and MCP endpoints use the same authorized conversation log, bound to the exact handler
 version and authenticated user. `TYPE` distinguishes `agent` from `mcp`; `TOPIC_ID` is only an
 external correlation identifier, never an access credential. Development mode is persisted
@@ -192,6 +197,8 @@ message continues the saved conversation instead of starting a new one.
 Tools already running are not interrupted. Completed results are retained; tools not yet started
 are explicitly recorded as not executed so the model can request them again on continuation.
 PHP's hard execution limit includes an additional 30 seconds for saving and returning the timeout.
+The AIChat widget uses [UI progress streaming](../../Development/Streaming_messages_to_UI.md)
+to keep repeated tool/model rounds visible and provider waits active without changing this deadline.
 This is not a model reasoning-token budget. Separate web-server and proxy timeouts, or a single
 blocking tool or prompt-preparation step exceeding the hard limit, can still terminate a request
 before the continuation message is delivered.

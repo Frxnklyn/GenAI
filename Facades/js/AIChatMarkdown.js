@@ -1,3 +1,7 @@
+import {createStreamingHandler} from './AIChatStreaming.js';
+
+window.exfAiChatStreaming = {createStreamingHandler};
+
 const oMarkianDist = new URL('../../../markian/dist/', import.meta.url);
 const sTag = 'exf-ai-markdown';
 

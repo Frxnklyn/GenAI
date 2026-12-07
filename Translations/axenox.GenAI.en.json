@@ -8,5 +8,11 @@
     "WIDGET.AICHAT.CONTINUE_MSG_COUNT_HINT": "Number of messages in this conversation.",
     "WIDGET.AICHAT.RESUME_SELECTED_HINT": "Load the selected conversation into this chat.",
     "WIDGET.AICHAT.RESUME_ERROR": "Could not load this conversation. Select a conversation saved with the current agent version or start a new one.",
-    "WIDGET.AICHAT.HISTORY_LOADING": "Loading conversation..."
+    "WIDGET.AICHAT.HISTORY_LOADING": "Loading conversation...",
+    "WIDGET.AICHAT.STREAM_THINKING": "Thinking",
+    "WIDGET.AICHAT.STREAM_WORKING": "Working",
+    "WIDGET.AICHAT.STREAM_COMPLETED": "tool calls completed",
+    "WIDGET.AICHAT.STREAM_RUNNING": "Running tools",
+    "WIDGET.AICHAT.STREAM_FAILED": "failed",
+    "WIDGET.AICHAT.STREAM_ERROR": "The connection to the agent was interrupted. Load the saved conversation to check its state before sending another prompt."
 }

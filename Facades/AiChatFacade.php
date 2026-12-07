@@ -15,9 +15,15 @@ use axenox\GenAI\Interfaces\AiAgentInterface;
 use axenox\GenAI\Interfaces\AiResponseInterface;
 use axenox\GenAI\Events\OnBeforeAiToolCallEvent;
 use axenox\GenAI\Events\OnAiToolCallEvent;
+use axenox\GenAI\Events\OnAiQueryResponseReceivedEvent;
+use axenox\GenAI\Events\OnAiRequestWaitEvent;
+use axenox\GenAI\Facades\AiChatFacade\StreamingResponseBody;
+use axenox\GenAI\Exceptions\AiRequestCancelledError;
+use axenox\GenAI\Facades\AiChatFacade\ToolCallObserver;
 use exface\Core\CommonLogic\DataSheets\CrudCounter;
 use exface\Core\Factories\MetaObjectEffectFactory;
 use axenox\GenAI\Interfaces\AiMessageInterface;
+use axenox\GenAI\Interfaces\AiQueryInterface;
 use exface\Core\CommonLogic\Filesystem\InMemoryFile;
 use Psr\Http\Message\UploadedFileInterface;
 use exface\Core\Exceptions\Facades\HttpFacadeRoutingError;
@@ -39,6 +45,7 @@ use exface\Core\DataTypes\StringDataType;
 use exface\Core\DataTypes\UUIDDataType;
 use exface\Core\Interfaces\Exceptions\ExceptionInterface;
 use exface\Core\Interfaces\Events\EventManagerInterface;
+use exface\Core\Events\DataConnection\OnBeforeQueryEvent;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -108,6 +115,9 @@ class AiChatFacade extends AbstractHttpFacade
             }
             $prompt->setFiles($inMemoryFiles);
             $agent = $this->findAgent($agentSelector);
+            if ($route === 'deepchat' && $this->acceptsEventStream($request)) {
+                return $this->createStreamingResponse($request, $agent, $prompt, $headers);
+            }
             $response = $this->handlePromptWithEffects($agent, $prompt, $effects);
         // Do the routing here
             switch (true) {     
@@ -153,6 +163,170 @@ class AiChatFacade extends AbstractHttpFacade
             }
             return $errorResponse;
         } 
+    }
+
+    /**
+     * Negotiates the opt-in DeepChat stream without changing existing JSON API requests.
+     *
+     * @param ServerRequestInterface $request
+     * @return bool
+     */
+    protected function acceptsEventStream(ServerRequestInterface $request) : bool
+    {
+        foreach (explode(',', $request->getHeaderLine('Accept')) as $accept) {
+            $parts = array_map('trim', explode(';', strtolower($accept)));
+            if ($parts[0] === 'text/event-stream') {
+                foreach (array_slice($parts, 1) as $parameter) {
+                    if (str_starts_with($parameter, 'q=') && (float) substr($parameter, 2) === 0.0) {
+                        continue 2;
+                    }
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns immediately; agent execution and progress serialization happen when the body is read.
+     *
+     * The response remains HTTP 200 once headers are sent. Runtime failures use a terminal error event.
+     *
+     * @param ServerRequestInterface $request
+     * @param AiAgentInterface $agent
+     * @param AiPromptInterface $prompt
+     * @param array<string, string> $headers
+     * @return ResponseInterface
+     */
+    protected function createStreamingResponse(ServerRequestInterface $request, AiAgentInterface $agent, AiPromptInterface $prompt, array $headers) : ResponseInterface
+    {
+        $this->setupStreaming();
+        $headers['Content-Type'] = 'text/event-stream';
+        $headers['Cache-Control'] = 'private, no-store';
+        $headers['X-Accel-Buffering'] = 'no';
+        $headers['Vary'] = 'Accept';
+        $body = new StreamingResponseBody(function (StreamingResponseBody $stream) use ($request, $agent, $prompt) : void {
+            $progress = new ToolCallObserver();
+            $effects = [];
+            // These are server-side execution events. The observer turns them into UI snapshots;
+            // emitting a frame suspends the agent until the HTTP emitter requests the next frame.
+            $listeners = [
+                // A connector is about to submit an AI query (also fired by Tool Tester).
+                // Switch the summary to "thinking", but keep the last tool batch visible.
+                OnBeforeQueryEvent::getEventName() => function (OnBeforeQueryEvent $event) use ($progress, $stream) : void {
+                    if ($event->getQuery() instanceof AiQueryInterface) {
+                        $progress->startThinking();
+                        $stream->emit('status', $progress->buildStatus());
+                    }
+                },
+                // A model response has arrived. Read its calls through the query, not provider JSON.
+                // For this prompt, reset the expected batch only when new calls exist. Do not emit
+                // yet: the next tool-start snapshot replaces the displayed batch. A final answer
+                // without tools leaves it untouched until the terminal result replaces everything.
+                OnAiQueryResponseReceivedEvent::getEventName() => function (OnAiQueryResponseReceivedEvent $event) use ($prompt, $progress) : void {
+                    if ($event->getPrompt() === $prompt && $event->getQuery()->hasToolCalls()) {
+                        $progress->startBatch($event->getQuery()->getToolCalls());
+                    }
+                },
+                // Immediately before invocation, add this call to the current batch with a redacted
+                // argument preview. The task identifies this prompt; call IDs distinguish repeated
+                // uses of the same tool. Emit the batch and the updated "working" summary.
+                OnBeforeAiToolCallEvent::getEventName() => function (OnBeforeAiToolCallEvent $event) use ($prompt, $progress, $stream) : void {
+                    if ($event->getTask() === $prompt
+                        && $progress->startCall($event->getCall(), $event->getTool())) {
+                        $stream->emit('temporary', $progress->buildTemporaryMessage());
+                        $stream->emit('status', $progress->buildStatus());
+                    }
+                },
+                // After execution (including failure), update this call's state and increment the
+                // completed count once. Keep completed entries in the batch during subsequent thinking.
+                OnAiToolCallEvent::getEventName() => function (OnAiToolCallEvent $event) use ($prompt, $progress, $stream) : void {
+                    if ($event->getTask() === $prompt
+                        && $progress->finishCall($event->getCall(), $event->isError())) {
+                        $stream->emit('temporary', $progress->buildTemporaryMessage());
+                        $stream->emit('status', $progress->buildStatus());
+                    }
+                },
+                // The connector is preparing a provider request. Supply a callback so its cooperative
+                // wait loop can emit transport-only keep-alives and refresh elapsed status even when
+                // the provider is silent. This event does not contain response/reasoning deltas.
+                OnAiRequestWaitEvent::getEventName() => function (OnAiRequestWaitEvent $event) use ($progress, $stream) : void {
+                    $event->setHeartbeatCallback(function () use ($progress, $stream) : void {
+                        $stream->heartbeat();
+                        $stream->emit('status', $progress->buildStatus());
+                    });
+                }
+            ];
+            try {
+                // Deliver initial feedback before starting the agent. Register listeners only for
+                // this deferred execution; ordinary JSON requests do not install streaming listeners.
+                $stream->emit('status', $progress->buildStatus());
+                foreach ($listeners as $name => $listener) {
+                    $this->getWorkbench()->eventManager()->addListener($name, $listener);
+                }
+                $response = $this->handlePromptWithEffects($agent, $prompt, $effects);
+                // Only this terminal payload applies collected refresh effects in the widget.
+                $stream->emit('result', [
+                    'text' => $response->getMessage(),
+                    'conversation' => $response->getConversationId(),
+                    'additionalMessages' => $response->getStatusMessages(),
+                    'effects' => $effects
+                ]);
+            } catch (\Throwable $error) {
+                if ($stream->isClosed()) {
+                    // Closing may unwind through wrappers in the agent. Ignore intentional
+                    // cancellation anywhere in that chain, but still log unrelated cleanup failures.
+                    for ($cause = $error; $cause !== null; $cause = $cause->getPrevious()) {
+                        if ($cause instanceof AiRequestCancelledError) {
+                            return;
+                        }
+                    }
+                }
+                if (! $error instanceof ExceptionInterface) {
+                    $error = new InternalError($error->getMessage(), null, $error);
+                }
+                $this->getWorkbench()->getLogger()->logException($error);
+                if ($stream->isClosed()) {
+                    return;
+                }
+                $response = $this->createResponseFromError($error, $request);
+                $data = json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR);
+                // HTTP headers are already committed; replace progress using a terminal SSE error.
+                $stream->emit('error', array_merge($data, ['effects' => $effects]));
+            } finally {
+                // Also runs when a partially consumed response is closed, preventing stale callbacks
+                // from retaining this stream or responding to later work on the same Workbench.
+                foreach ($listeners as $name => $listener) {
+                    $this->getWorkbench()->eventManager()->removeListener($name, $listener);
+                }
+            }
+        });
+        return new Response(200, $headers, $body);
+    }
+
+    /**
+     * Removes PHP buffering so the normal PSR-7 emitter can flush each frame before resuming.
+     *
+     * Server/proxy absolute request limits still apply; the agent keeps its own execution deadline.
+     *
+     * @return void
+     */
+    protected function setupStreaming() : void
+    {
+        if (ini_get('zlib.output_compression') && ini_get('zlib.output_compression') !== 'Off') {
+            ini_set('zlib.output_compression', 'Off');
+            if (ini_get('zlib.output_compression') && ini_get('zlib.output_compression') !== 'Off') {
+                throw new RuntimeException('Could not disable compression for AI chat streaming.');
+            }
+        }
+        while (ob_get_level() > 0) {
+            if (ob_get_length() > 0) {
+                throw new RuntimeException('Unexpected output before AI chat streaming started.');
+            }
+            if (! ob_end_clean()) {
+                throw new RuntimeException('Could not disable output buffering for AI chat streaming.');
+            }
+        }
     }
 
     /**
