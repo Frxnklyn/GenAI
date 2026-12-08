@@ -1005,7 +1005,7 @@
             "RELATED_OBJ_ATTR": null,
             "SHORT_DESCRIPTION": "Persisted cost of the linked AI conversation, or the recursively aggregated child-step cost for a workflow.",
             "DATA_ADDRESS_PROPS": null,
-            "DEFAULT_VALUE": 0,
+            "DEFAULT_VALUE": "0",
             "FIXED_VALUE": "",
             "CUSTOM_DATA_TYPE": {
                 "precision_max": 6

@@ -309,7 +309,7 @@
             "DEFAULT_DISPLAY_UXON": null,
             "COMMENTS": "",
             "NAME": "AI agent",
-            "RELATION_CARDINALITY": 11,
+            "RELATION_CARDINALITY": "11",
             "TYPE": "D",
             "COPYABLEFLAG": 1,
             "ICON": "",

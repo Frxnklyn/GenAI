@@ -532,7 +532,7 @@
             "RELATED_OBJ_ATTR": null,
             "SHORT_DESCRIPTION": "",
             "DATA_ADDRESS_PROPS": null,
-            "DEFAULT_VALUE": 1,
+            "DEFAULT_VALUE": "1",
             "FIXED_VALUE": "",
             "CUSTOM_DATA_TYPE": {
                 "precision_max": 3
