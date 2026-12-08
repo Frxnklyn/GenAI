@@ -13,6 +13,8 @@ use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\DataTypes\ModelComponentDataType;
 use exface\Core\Factories\DataTypeFactory;
 use exface\Core\Interfaces\DataTypes\DataTypeInterface;
+use exface\Core\Interfaces\Exceptions\NotFoundExceptionInterface;
+use exface\Core\Interfaces\Log\LoggerInterface;
 use exface\Core\Interfaces\WorkbenchInterface;
 
 /**
@@ -47,11 +49,15 @@ class ModelComponentInfoTool extends AbstractAiTool
         $component = trim(mb_strtolower($component));
         
         $registry = $this->getWorkbench()->getComponentRegistry();
-        switch (true) {
-            case null !== $markdown = $registry->getDocsForSelector($component, $selector):
-                break;
-            default:
-                throw new AiToolRuntimeWarning($this, $prompt, 'No documentation found for component ' . $component . ' with selector ' . $selector);
+        try {
+            $markdown = $registry->getDocsForSelector($component, $selector);
+        } catch (NotFoundExceptionInterface $error) {
+            $warning = new AiToolRuntimeWarning($this, $prompt, $error->getMessage(), null, $error);
+            $warning->setLogLevel(LoggerInterface::WARNING);
+            throw $warning;
+        }
+        if ($markdown === null) {
+            throw new AiToolRuntimeWarning($this, $prompt, 'No documentation found for component ' . $component . ' with selector ' . $selector);
         }
         
         return new AiToolResultString($this->getWorkbench(), $markdown, $this->getReturnDataType());

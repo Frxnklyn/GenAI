@@ -842,7 +842,7 @@ Shape example (row excerpt; strict AI calls include every field advertised for t
 
 **How to use.** The model passes the registry component type and its selector. Use canonical aliases where possible.
 
-**Result and limits.** The result is the documentation returned by the component registry. Unknown component types or selectors cannot be resolved.
+**Result and limits.** The result is the documentation returned by the component registry. Unknown component types or selectors cannot be resolved. Missing components and unavailable documentation are reported as recoverable tool warnings, not critical failures; the agent can correct the selector and retry. Unexpected operational failures remain errors.
 
 ## `ModelPrototypeSearchTool`
 

@@ -850,7 +850,7 @@ Formbeispiel (Zeilenausschnitt; strikte KI-Aufrufe enthalten jedes angebotene Ob
 
 **Verwendung.** Das Modell übergibt den Registry-Komponententyp und seinen Selektor. Verwenden Sie nach Möglichkeit kanonische Aliasse.
 
-**Ergebnis und Grenzen.** Das Ergebnis ist die von der Komponenten-Registry zurückgegebene Dokumentation. Unbekannte Komponententypen oder Selektoren können nicht aufgelöst werden.
+**Ergebnis und Grenzen.** Das Ergebnis ist die von der Komponenten-Registry zurückgegebene Dokumentation. Unbekannte Komponententypen oder Selektoren können nicht aufgelöst werden. Fehlende Komponenten und nicht verfügbare Dokumentation werden als behebbare Tool-Warnungen statt als kritische Fehler gemeldet; der Agent kann den Selektor korrigieren und es erneut versuchen. Unerwartete Betriebsfehler bleiben Fehler.
 
 ## `ModelPrototypeSearchTool`
 
