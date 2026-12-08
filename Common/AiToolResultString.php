@@ -6,6 +6,7 @@ use exface\Core\CommonLogic\Traits\ICanBeConvertedToUxonTrait;
 use exface\Core\CommonLogic\UxonObject;
 use exface\Core\DataTypes\CodeDataType;
 use exface\Core\DataTypes\HtmlDataType;
+use exface\Core\DataTypes\JsonDataType;
 use exface\Core\DataTypes\LogLevelDataType;
 use exface\Core\DataTypes\MarkdownDataType;
 use exface\Core\Exceptions\InternalError;
@@ -300,7 +301,17 @@ class AiToolResultString implements AiToolResultInterface
      */
     public function getValueWithMetadata() : string
     {
-        $parts = [$this->value];
+        return $this->appendMetadata($this->value);
+    }
+
+    /**
+     * Appends diagnostics without changing the supplied raw or display value.
+     * @param string $value
+     * @return string
+     */
+    private function appendMetadata(string $value) : string
+    {
+        $parts = [$value];
         foreach ($this->errors as $error) {
             $parts[] = 'ERROR: ' . $error;
         }
@@ -319,8 +330,17 @@ class AiToolResultString implements AiToolResultInterface
      */
     public function getValueAsMarkdown(bool $includeMetadata = false) : string
     {
-        $value = $includeMetadata ? $this->getValueWithMetadata() : $this->value;
+        $value = $this->value;
         $type = $this->getValueDataType();
+        if ($type instanceof JsonDataType) {
+            json_decode($value);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                $value = JsonDataType::prettify($value);
+            }
+        }
+        if ($includeMetadata) {
+            $value = $this->appendMetadata($value);
+        }
         if ($type instanceof MarkdownDataType || $type instanceof HtmlDataType) {
             return $value;
         }

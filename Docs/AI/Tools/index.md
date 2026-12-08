@@ -8,6 +8,16 @@ Use a tool for information that is too detailed, too volatile, or too expensive 
 
 ## Results, failures and monitoring
 
+JSON-typed tool results use indented, multiline JSON when rendered as Markdown in messages
+or system-prompt concepts. Raw values, direct LLM tool responses and stored tool-call results
+remain unchanged. Diagnostics
+are appended after formatting; empty or invalid JSON output is displayed unchanged.
+Tool messages use the fast, non-lossless `JsonDataType::prettify()` default. Displayed
+JSON may normalize numbers and escapes or collapse duplicate keys; use the retained raw
+value when exact data matters. Values that PHP cannot re-encode, such as overflowing
+numbers, raise a formatting error. Lossless formatting is intentionally not used for
+tool messages: it measured roughly 5-6 times slower in a local PHP 8.2 benchmark.
+
 Agent and MCP execution share the configured handler's tool lifecycle. A batch is committed
 before execution, with per-call details committed immediately before and after each invocation.
 Before-event failures prevent that invocation; after-event failures preserve the original result.

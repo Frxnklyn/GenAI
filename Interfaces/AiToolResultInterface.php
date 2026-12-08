@@ -82,7 +82,7 @@ interface AiToolResultInterface extends WorkbenchDependantInterface, iCanBeConve
     public function getValueWithMetadata() : string;
 
     /**
-     * Returns the tool response formatted as Markdown.
+     * Returns the tool response formatted as Markdown, prettifying JSON for readability.
      * 
      * @param bool $includeMetadata Include diagnostics and other LLM-facing metadata.
      * @return string

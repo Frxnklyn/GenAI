@@ -8,6 +8,18 @@ Verwenden Sie ein Tool für Informationen, die zu detailliert, zu veränderlich 
 
 ## Ergebnisse, Fehler und Monitoring
 
+Tool-Ergebnisse mit JSON-Datentyp werden in Markdown-Nachrichten und System-Prompt-Concepts
+als eingeruecktes, mehrzeiliges JSON angezeigt. Rohwerte, direkte LLM-Tool-Antworten und gespeicherte Tool-Aufrufergebnisse
+bleiben unveraendert. Diagnosen werden nach der Formatierung angehaengt; leere oder
+ungueltige JSON-Ausgaben werden unveraendert angezeigt.
+Tool-Nachrichten verwenden den schnellen, nicht verlustfreien Standard von
+`JsonDataType::prettify()`. Die Anzeige kann Zahlen und Escapes normalisieren oder
+doppelte Schluessel zusammenfassen. Fuer exakte Daten ist der gespeicherte Rohwert
+massgeblich. Werte, die PHP nicht erneut kodieren kann, etwa ueberlaufende Zahlen,
+loesen einen Formatierungsfehler aus. Die verlustfreie Formatierung wird fuer
+Tool-Nachrichten bewusst nicht verwendet: Sie war in einem lokalen PHP-8.2-Benchmark
+ungefaehr 5-6 Mal langsamer.
+
 Agenten und MCP verwenden denselben Tool-Lebenszyklus des konfigurierten Handlers. Der Batch
 wird vor der Ausfuehrung gespeichert; Einzelaufrufe unmittelbar vor und nach jedem Aufruf.
 Fehler im Before-Event verhindern diesen Aufruf; Fehler im After-Event erhalten das Ergebnis.
