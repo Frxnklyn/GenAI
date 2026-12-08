@@ -11,7 +11,7 @@
     "created_by_user_selector": "0x31000000000000000000000000000000",
     "created_on": "2024-11-04 11:01:44",
     "modified_by_user_selector": "0x31000000000000000000000000000000",
-    "modified_on": "2026-11-25 12:00:18",
+    "modified_on": "2026-12-08 15:52:20",
     "contents": {
         "widget_type": "SplitHorizontal",
         "object_alias": "axenox.GenAI.AI_AGENT",
@@ -219,6 +219,12 @@
                                                 "hidden": true,
                                                 "apply_on_change": true,
                                                 "value": "=agents_table!UID"
+                                            },
+                                            {
+                                                "attribute_alias": "TYPE",
+                                                "comparator": "!==",
+                                                "value": "mcp",
+                                                "hidden": true
                                             },
                                             {
                                                 "attribute_alias": "DATE_WEEK",
