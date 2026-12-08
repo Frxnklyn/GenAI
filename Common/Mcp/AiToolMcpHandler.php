@@ -6,7 +6,9 @@ use axenox\GenAI\Common\AiToolResultString;
 use axenox\GenAI\DataTypes\AiConversationTypeDataType;
 use axenox\GenAI\Factories\AiFactory;
 use exface\Core\CommonLogic\UxonObject;
+use exface\Core\DataTypes\LogLevelDataType;
 use exface\Core\Interfaces\Exceptions\AuthorizationExceptionInterface;
+use exface\Core\Interfaces\Log\LoggerInterface;
 use Mcp\Server\Exception\ToolCallException;
 use Mcp\Server\ClientGateway;
 use Mcp\Server\Handler\ToolHandlerInterface;
@@ -145,7 +147,13 @@ class AiToolMcpHandler implements ToolHandlerInterface
                 $conversation->reportOperationalError($error);
             }
             try {
-                return AiToolMcpAdapter::convertResult($result);
+                $logIds = [];
+                foreach ($result->getExceptions() as $error) {
+                    if (LogLevelDataType::compareLogLevels($error->getLogLevel(), LoggerInterface::ERROR) >= 0) {
+                        $logIds[] = $error->getId();
+                    }
+                }
+                return AiToolMcpAdapter::convertResult($result, $logIds);
             } catch (\Throwable $error) {
                 $conversation->reportOperationalError($error);
                 throw new ToolCallException('The tool completed, but its result could not be delivered. Do not retry side effects automatically.', 0, $error);

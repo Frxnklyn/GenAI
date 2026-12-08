@@ -58,9 +58,10 @@ class AiToolMcpAdapter
      * Converts a completed typed result without executing a tool or consulting exceptions.
      * 
      * @param AiToolResultInterface $result
+     * @param string[] $logIds Log references collected at the handler's reporting boundary.
      * @return CallToolResult
      */
-    public static function convertResult(AiToolResultInterface $result) : CallToolResult
+    public static function convertResult(AiToolResultInterface $result, array $logIds = []) : CallToolResult
     {
         $diagnostics = [];
         foreach (['error' => $result->getErrors(), 'warning' => $result->getWarnings()] as $level => $messages) {
@@ -78,6 +79,9 @@ class AiToolMcpAdapter
             $meta['appendix'] = $result->getAppendix();
         }
         $text = $result->getValueWithMetadata();
+        if ($result->isFailed() && $logIds !== []) {
+            $text .= "\n\nLog ID: " . implode(', ', array_unique($logIds));
+        }
         if ($result->getAppendix() !== []) {
             $text .= "\n\n" . implode("\n\n", array_unique($result->getAppendix()));
         }
