@@ -327,6 +327,46 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     }
 
     /**
+     * Loads the persisted model data of a skill (exactly one row) without instantiating its prototype.
+     * 
+     * Used by the component registry to document skills, because instantiating a skill requires
+     * the context of a task handler.
+     * 
+     * @throws AiSkillNotFoundError
+     * @param AiSkillSelectorInterface $selector
+     * @return DataSheetInterface
+     */
+    public static function createSkillDataSheetFromSelector(AiSkillSelectorInterface $selector) : DataSheetInterface
+    {
+        $dataSheet = DataSheetFactory::createFromObjectIdOrAlias(
+            $selector->getWorkbench(),
+            'axenox.GenAI.AI_SKILL'
+        );
+        $dataSheet->getFilters()->addConditionFromString(
+            'ALIAS_WITH_NS',
+            $selector->toString(),
+            ComparatorDataType::EQUALS
+        );
+        $dataSheet->getColumns()->addMultiple([
+            'UID',
+            'NAME',
+            'ALIAS_WITH_NS',
+            'DESCRIPTION',
+            'APP__ALIAS',
+            'CONFIG_UXON',
+            'INSTRUCTIONS',
+            'PROTOTYPE_CLASS'
+        ]);
+        $dataSheet->getColumns()->addFromSystemAttributes();
+        $dataSheet->dataRead();
+
+        if ($dataSheet->countRows() !== 1) {
+            throw new AiSkillNotFoundError('AI skill "' . $selector->toString() . '" not found');
+        }
+        return $dataSheet;
+    }
+
+    /**
      * Loads a skill record and instantiates its configured prototype.
      *
      * @throws AiSkillNotFoundError
@@ -342,27 +382,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         ?AiPromptInterface $prompt,
         string $placeholder
     ) : AiSkillInterface {
-        $dataSheet = DataSheetFactory::createFromObjectIdOrAlias(
-            $selector->getWorkbench(),
-            'axenox.GenAI.AI_SKILL'
-        );
-        $dataSheet->getFilters()->addConditionFromString(
-            'ALIAS_WITH_NS',
-            $selector->toString(),
-            ComparatorDataType::EQUALS
-        );
-        $dataSheet->getColumns()->addMultiple([
-            'CONFIG_UXON',
-            'INSTRUCTIONS',
-            'PROTOTYPE_CLASS'
-        ]);
-        $dataSheet->dataRead();
-
-        if ($dataSheet->countRows() !== 1) {
-            throw new AiSkillNotFoundError('AI skill "' . $selector->toString() . '" not found');
-        }
-
-        $skillData = $dataSheet->getRow(0);
+        $skillData = static::createSkillDataSheetFromSelector($selector)->getRow(0);
         $configValue = $skillData['CONFIG_UXON'] ?? null;
         $uxon = $configValue === null || $configValue === ''
             ? new UxonObject()
@@ -401,6 +421,51 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     }
 
     /**
+     * Loads one version for documentation without instantiating its handler.
+     *
+     * @throws AiAgentNotFoundError
+     * @param AiAgentSelectorInterface $selector
+     * @return DataSheetInterface
+     */
+    public static function createAgentVersionDataSheetFromSelector(AiAgentSelectorInterface $selector) : DataSheetInterface
+    {
+        $value = $selector->toString();
+        $sheet = DataSheetFactory::createFromObjectIdOrAlias($selector->getWorkbench(), 'axenox.GenAI.AI_AGENT_VERSION');
+        if (preg_match('/^0x[0-9a-fA-F]{32}$/', $value)) {
+            $sheet->getFilters()->addConditionFromString('UID', $value, ComparatorDataType::EQUALS);
+        } else {
+            $parts = explode(':', $value, 2);
+            if (count($parts) !== 2 || trim($parts[0]) === '' || trim($parts[1]) === '' || strpbrk($parts[1], '*<>=~^') !== false) {
+                throw new InvalidArgumentException('An agent version selector must be a UID or an exact agent alias and version.');
+            }
+            $sheet->getFilters()->addConditionFromString('AI_AGENT__ALIAS_WITH_NS', $parts[0], ComparatorDataType::EQUALS);
+            $sheet->getFilters()->addConditionFromString('VERSION', $parts[1], ComparatorDataType::EQUALS);
+        }
+        $sheet->getColumns()->addMultiple([
+            'UID', 'AI_AGENT', 'AI_AGENT__NAME', 'AI_AGENT__ALIAS_WITH_NS', 'VERSION',
+            'DESCRIPTION', 'ENABLED_FLAG', 'PROTOTYPE_CLASS', 'DATA_CONNECTION_DEFAULT',
+            'INSTRUCTIONS', 'CONFIG_UXON'
+        ]);
+        $sheet->getColumns()->addFromSystemAttributes();
+        $sheet->dataRead();
+        if ($sheet->countRows() !== 1) {
+            throw new AiAgentNotFoundError('AI agent version "' . $value . '" not found or not unique.');
+        }
+        return $sheet;
+    }
+
+    /**
+     * Creates a task handler for inspection, including disabled versions.
+     *
+     * @param AiAgentSelectorInterface $selector
+     * @return AiTaskHandlerInterface
+     */
+    public static function createTaskHandlerForInspection(AiAgentSelectorInterface $selector) : AiTaskHandlerInterface
+    {
+        return static::createTaskHandlerFromString($selector->getWorkbench(), $selector->toString(), true);
+    }
+
+    /**
      * Creates a chat-capable AI agent from its versioned selector.
      *
      * @throws AiAgentNotFoundError
@@ -420,14 +485,19 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
     /**
      * Creates a configured task handler from an alias and semantic version constraint.
      *
+     * Disabled versions are rejected unless `$includeDisabled` is TRUE. Only allow disabled versions
+     * for inspection (e.g. documentation), never to handle tasks.
+     *
      * @throws AiAgentNotFoundError
      * @param WorkbenchInterface $workbench
      * @param string $aliasWithVersion
+     * @param bool $includeDisabled
      * @return AiTaskHandlerInterface
      */
     public static function createTaskHandlerFromString(
         WorkbenchInterface $workbench,
-        string $aliasWithVersion
+        string $aliasWithVersion,
+        bool $includeDisabled = false
     ) : AiTaskHandlerInterface
     {
         [$alias, $constraint] = array_pad(explode(':', $aliasWithVersion, 2), 2, '*');
@@ -457,7 +527,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
         }
         $agentRow = $versions->getRow($rowIndex);
         $bestFitVersion = $agentRow['VERSION'];
-        if (! (bool) $agentRow['ENABLED_FLAG']) {
+        if (! $includeDisabled && ! (bool) $agentRow['ENABLED_FLAG']) {
             throw new AiAgentNotFoundError("AI task handler '$aliasWithVersion' is disabled. Select an enabled version.");
         }
         /** @var class-string<AbstractAiTaskHandler> $prototypeClass */

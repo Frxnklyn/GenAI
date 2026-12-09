@@ -110,7 +110,7 @@
                     }
                 }
             },
-            "VERSION": "1.0",
+            "VERSION": 1,
             "DESCRIPTION": "",
             "AI_AGENT": "0x11f188642d7b466e8864025041000001",
             "ENABLED_FLAG": 1,

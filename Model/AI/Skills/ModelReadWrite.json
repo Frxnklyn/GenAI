@@ -72,7 +72,8 @@
                 "[#read#]",
                 "",
                 "# MODEL WRITE",
-                "After lookup and validation, modify model data only through `ImportModelComponents` using complete rows. New component: `UID: null`; update: exact UID from lookup. Supply every applicable value, preserve configuration comments/remarks unless logic changed, and exclude unrelated model/business data."
+                "After lookup and validation, modify model data only through `ImportModelComponents`. New component: `UID: null`, `_write_columns: null`, `_expected_update: []`; supply applicable business values. Update: exact UID from lookup, `_write_columns` listing only changed attributes and `_expected_update` containing the original read-snapshot timestamp entries. Unselected null placeholders are ignored; selected nulls explicitly clear fields. Preserve configuration comments/remarks unless logic changed and exclude unrelated model/business data.",
+                "Obtain every configured update timestamp from the same read as the current component values before showing the draft. Copy Update check entries from component documentation where available. If no available read tool provides the required snapshot, do not update; report the missing read capability. Never replace a stale timestamp to bypass a conflict. Read the new state and obtain confirmation for a revised draft."
             ],
             "CONFIG_UXON": {
                 "skills": {
@@ -83,7 +84,7 @@
                 "tools": {
                     "ImportModelComponents": {
                         "alias": "axenox.GenAI.ModelComponentImportTool",
-                        "description": "Import complete rows; `UID: null` creates, an exact found UID updates. Returns count and target or an error."
+                        "description": "Create components with UID null and empty update controls. Update an exact UID using _write_columns for changed attributes and _expected_update for original read timestamps. Unselected fields are ignored. Invalid batches, unknown UIDs and update conflicts fail the entire call."
                     }
                 }
             },

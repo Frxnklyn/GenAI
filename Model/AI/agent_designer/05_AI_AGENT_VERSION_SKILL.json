@@ -55,6 +55,18 @@
             "DESCRIPTION": "TestWeise NotSkill",
             "AI_AGENT_VERSION": "0x5336e2eacaf144e68ffee6811891b0c9",
             "AI_SKILL": "0x11f186473c855c8e8647025041000001"
+        },
+        {
+            "_EXPORT_SUMMARY": "Agent Designer v0.5: Long-term memory (notes)",
+            "CREATED_ON": "2026-12-01 21:00:00",
+            "MODIFIED_ON": "2026-12-01 21:00:00",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
+            "UID": "0x1fa53dfa440f4c5c136a2d696eb9bc30",
+            "LABEL": "Agent Designer v0.5: Long-term memory (notes)",
+            "DESCRIPTION": "Langzeitgedaechtnis fuer Designer-Praeferenzen",
+            "AI_AGENT_VERSION": "0x1609f4a126212da85c123fbd009e5470",
+            "AI_SKILL": "0x11f186473c855c8e8647025041000001"
         }
     ],
     "totals_rows": [],

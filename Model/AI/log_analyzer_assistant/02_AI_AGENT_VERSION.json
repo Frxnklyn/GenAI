@@ -155,7 +155,7 @@
                     "Explain this log entry"
                 ]
             },
-            "VERSION": "1.1",
+            "VERSION": 1.1,
             "DESCRIPTION": "",
             "AI_AGENT": "0x11f08672fd46832e8672c84bd653ed63",
             "ENABLED_FLAG": 0,
@@ -241,7 +241,7 @@
                     }
                 }
             },
-            "VERSION": "2.0",
+            "VERSION": 2,
             "DESCRIPTION": "",
             "AI_AGENT": "0x11f08672fd46832e8672c84bd653ed63",
             "ENABLED_FLAG": 1,

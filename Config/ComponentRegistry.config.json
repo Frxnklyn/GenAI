@@ -5,14 +5,24 @@
     "uxon_properties": ["agent_alias"],
     "selector": {
       "class": "\\axenox\\GenAI\\Common\\Selectors\\AiAgentSelector",
-      "factory": "\\axenox\\GenAI\\Factories\\AiFactory::createFromSelector"
+      "factory": "\\axenox\\GenAI\\Factories\\AiFactory::createTaskHandlerForInspection"
     },
     "prototypes": {
       "app_subfolder": "AI/Agents"
     },
     "documentation": {
       "app_docs": "https://github.com/axenox/GenAI/blob/master/Docs/AI/Agents/index.md",
-      "markdown_printer_class": "\\exface\\Core\\Facades\\DocsFacade\\MarkdownPrinters\\GenericUxonComponentMarkdownPrinter"
+      "markdown_printer_class": "\\axenox\\GenAI\\Common\\MarkdownPrinters\\AiAgentMarkdownPrinter"
+    },
+    "save_component_data": {
+      "object_alias": "axenox.GenAI.AI_AGENT",
+      "columns": [
+        {"attribute_alias": "UID"},
+        {"attribute_alias": "NAME"},
+        {"attribute_alias": "ALIAS"},
+        {"attribute_alias": "DESCRIPTION"},
+        {"attribute_alias": "APP"}
+      ]
     },
     "search_selector_data": {
       "object_alias": "axenox.GenAI.AI_AGENT",
@@ -42,15 +52,74 @@
       ]
     }
   },
+  "ai_agent_version": {
+    "name": "AI agent version",
+    "description": "Versions of an AI agent with prototype, instructions, configuration and default connection. Create a new version instead of changing a version in use. Skills are assigned to versions separately.",
+    "uxon_properties": [],
+    "selector": {
+      "class": "\\axenox\\GenAI\\Common\\Selectors\\AiAgentSelector",
+      "factory": "\\axenox\\GenAI\\Factories\\AiFactory::createAgentVersionDataSheetFromSelector"
+    },
+    "documentation": {
+      "markdown_printer_class": "\\axenox\\GenAI\\Common\\MarkdownPrinters\\AiAgentVersionMarkdownPrinter"
+    },
+    "save_component_data": {
+      "object_alias": "axenox.GenAI.AI_AGENT_VERSION",
+      "columns": [
+        {"attribute_alias": "UID"},
+        {"attribute_alias": "AI_AGENT"},
+        {"attribute_alias": "VERSION"},
+        {"attribute_alias": "DESCRIPTION"},
+        {"attribute_alias": "PROTOTYPE_CLASS"},
+        {"attribute_alias": "INSTRUCTIONS"},
+        {"attribute_alias": "CONFIG_UXON"},
+        {"attribute_alias": "DATA_CONNECTION_DEFAULT"},
+        {"attribute_alias": "ENABLED_FLAG"}
+      ]
+    },
+    "search_selector_data": {
+      "object_alias": "axenox.GenAI.AI_AGENT_VERSION",
+      "filters": {
+        "operator": "OR",
+        "conditions": [
+          {"expression": "AI_AGENT__ALIAS_WITH_NS", "comparator": "=", "value": "[#~query#]"},
+          {"expression": "AI_AGENT__NAME", "comparator": "=", "value": "[#~query#]"}
+        ]
+      },
+      "columns": [
+        {"attribute_alias": "AI_AGENT__NAME"},
+        {"attribute_alias": "VERSION"},
+        {"attribute_alias": "UID", "name": "Selector"}
+      ]
+    }
+  },
   "ai_skill": {
     "name": "AI skill",
     "description": "Persisted, reusable bundles of instructions, concepts and tools. Skills are instantiated in the context of an AI task handler.",
     "uxon_properties": ["skills"],
+    "selector": {
+      "class": "\\axenox\\GenAI\\Common\\Selectors\\AiSkillSelector",
+      "factory": "\\axenox\\GenAI\\Factories\\AiFactory::createSkillDataSheetFromSelector"
+    },
     "prototypes": {
       "app_subfolder": "AI/Skills"
     },
     "documentation": {
-      "app_docs": "https://github.com/axenox/GenAI/blob/master/Docs/AI/Skills/index.md"
+      "app_docs": "https://github.com/axenox/GenAI/blob/master/Docs/AI/Skills/index.md",
+      "markdown_printer_class": "\\axenox\\GenAI\\Common\\MarkdownPrinters\\AiSkillMarkdownPrinter"
+    },
+    "save_component_data": {
+      "object_alias": "axenox.GenAI.AI_SKILL",
+      "columns": [
+        {"attribute_alias": "UID"},
+        {"attribute_alias": "NAME"},
+        {"attribute_alias": "ALIAS"},
+        {"attribute_alias": "DESCRIPTION"},
+        {"attribute_alias": "APP"},
+        {"attribute_alias": "PROTOTYPE_CLASS"},
+        {"attribute_alias": "INSTRUCTIONS"},
+        {"attribute_alias": "CONFIG_UXON"}
+      ]
     },
     "search_selector_data": {
       "object_alias": "axenox.GenAI.AI_SKILL",

@@ -167,7 +167,7 @@
                     }
                 }
             },
-            "VERSION": "0.1",
+            "VERSION": 0.1,
             "DESCRIPTION": "Basisversion: erstellt einen neuen Agenten oder fügt genau eine Version für einen bestehenden Agenten hinzu.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,
@@ -358,7 +358,7 @@
                     }
                 }
             },
-            "VERSION": "0.2",
+            "VERSION": 0.2,
             "DESCRIPTION": "Striktere Variante: füllt das JSON-Schema konsequent aus, nutzt klare Entscheidungslogik und erstellt entweder einen Agenten mit erster Version oder genau eine Version für einen bestehenden Agenten.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,
@@ -693,7 +693,7 @@
                     }
                 }
             },
-            "VERSION": "0.3",
+            "VERSION": 0.3,
             "DESCRIPTION": "Erweitert v0.2 um knappe Prompting-Tipps, Power-UI-Kontext sowie GetDocs/ReadFolder für dokumentationsgestütztes Arbeiten mit sichtbaren Links.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,
@@ -1321,7 +1321,7 @@
                     }
                 }
             },
-            "VERSION": "0.4",
+            "VERSION": 0.4,
             "DESCRIPTION": "Erweitert v0.3 um Agenten- und Conversation-Recherche, vollstaendige Prototype-Listen, Connection-Auswahl sowie das Erstellen und Zuordnen wiederverwendbarer Skills.",
             "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
             "ENABLED_FLAG": 1,
@@ -1487,6 +1487,641 @@
                 "",
                 "Die Ausgabe muss dem vorgegebenen ImportAgent-JSON-Schema entsprechen. Ein neuer Agent verwendet `AI_AGENT` mit eingebetteter `AI_AGENT_VERSION`; eine neue Version fuer einen Treffer verwendet die eigenstaendige `AI_AGENT_VERSION` mit gesetztem `AI_AGENT`; ein neuer Skill verwendet den eigenstaendigen `AI_SKILL`. Skill-Zuordnungen werden als `AI_AGENT_VERSION_SKILL` unter der jeweiligen Version ausgegeben.",
                 ""
+            ]
+        },
+        {
+            "_EXPORT_SUMMARY": "Agent Designer v0.5",
+            "CREATED_ON": "2026-12-01 21:00:00",
+            "MODIFIED_ON": "2026-12-02 09:00:19",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
+            "UID": "0x1609f4a126212da85c123fbd009e5470",
+            "PROTOTYPE_CLASS": "axenox/genai/AI/Agents/GenericAssistant.php",
+            "DATA_CONNECTION_DEFAULT": null,
+            "CONFIG_UXON": {
+                "tools": {
+                    "ReadComponent": {
+                        "alias": "axenox.GenAI.ModelComponentInfoTool",
+                        "description": "Read registered components needed for configuration questions, including agents, versions, skills, objects, actions and connections. Reading does not grant write access. Agent documentation links to each version; version documentation includes skill assignment UIDs and update checks.",
+                        "arguments": [
+                            {
+                                "description": "Registered component type, such as `ai_agent`, `ai_agent_version`, `ai_skill`, `object`, `action` or `connection`"
+                            },
+                            {
+                                "description": "Alias with app namespace, e.g. `axenox.GenAI.agent_designer` or `axenox.GenAI.agent_designer:0.4`",
+                                "examples": [
+                                    "axenox.GenAI.agent_designer",
+                                    "axenox.GenAI.Notes"
+                                ]
+                            }
+                        ]
+                    },
+                    "SearchPrototypes": {
+                        "alias": "axenox.GenAI.ModelPrototypeSearchTool",
+                        "description": "Find prototypes of AI agents, tools, concepts or skills by name. A single hit includes its UXON documentation.",
+                        "allowed_apps": [
+                            "axenox.GenAI"
+                        ]
+                    },
+                    "GetUxonPrototype": {
+                        "alias": "axenox.GenAI.ModelPrototypeInfoTool",
+                        "arguments": [
+                            {
+                                "name": "selector",
+                                "data_type": {
+                                    "alias": "exface.Core.String"
+                                },
+                                "description": "Fully qualified PHP class or file path relative to the vendor folder."
+                            }
+                        ],
+                        "description": "Read UXON prototype documentation before configuring an agent, tool, concept, widget, action, behavior, or connector."
+                    },
+                    "ValidateUxon": {
+                        "alias": "axenox.GenAI.UxonValidateTool",
+                        "description": "Validate a generated CONFIG_UXON against its prototype (e.g. `axenox/genai/AI/Agents/GenericAssistant.php`) before showing the draft. Results are hints and may contain false positives."
+                    },
+                    "SaveComponents": {
+                        "alias": "axenox.GenAI.ModelComponentImportTool",
+                        "description": "Create or update only AI agents, agent versions and skills after draft confirmation. For new rows use UID null, _write_columns null and _expected_update []. For updates use an exact UID, list changed columns in _write_columns and copy the original Update check into _expected_update. Unselected fields are ignored; selected nulls explicitly clear fields. Any invalid sheet or conflict blocks the entire call.",
+                        "allowed_components": [
+                            "ai_agent",
+                            "ai_agent_version",
+                            "ai_skill"
+                        ]
+                    },
+                    "ConnectAgentAndSkill": {
+                        "alias": "axenox.GenAI.CallActionTool",
+                        "description": "Assign an existing skill to an agent version - only after the user confirmed it. Fails if the skill is already assigned to this version.",
+                        "action": {
+                            "alias": "exface.Core.CreateData",
+                            "object_alias": "axenox.GenAI.AI_AGENT_VERSION_SKILL"
+                        },
+                        "task": {
+                            "input_data": {
+                                "object_alias": "axenox.GenAI.AI_AGENT_VERSION_SKILL",
+                                "rows": [
+                                    {
+                                        "AI_AGENT_VERSION": "[#agent_version_uid#]",
+                                        "AI_SKILL": "[#skill_uid#]"
+                                    }
+                                ]
+                            }
+                        },
+                        "arguments": [
+                            {
+                                "name": "agent_version_uid",
+                                "description": "UID of the agent version (see versions table of ReadComponent)",
+                                "required": true,
+                                "data_type": {
+                                    "alias": "exface.Core.String",
+                                    "validator_regex": "/^0x[0-9a-fA-F]{32}$/"
+                                }
+                            },
+                            {
+                                "name": "skill_uid",
+                                "description": "UID of the skill (see FindSkill or ReadComponent)",
+                                "required": true,
+                                "data_type": {
+                                    "alias": "exface.Core.String",
+                                    "validator_regex": "/^0x[0-9a-fA-F]{32}$/"
+                                }
+                            }
+                        ]
+                    },
+                    "DisconnectAgentAndSkill": {
+                        "alias": "axenox.GenAI.CallActionTool",
+                        "description": "Remove exactly one skill assignment from an agent version after the user confirmed it. The assignment UID must come from ReadComponent for that agent version. Does not delete the agent, version or skill.",
+                        "action": {
+                            "alias": "exface.Core.DeleteObject",
+                            "object_alias": "axenox.GenAI.AI_AGENT_VERSION_SKILL"
+                        },
+                        "task": {
+                            "input_data": {
+                                "object_alias": "axenox.GenAI.AI_AGENT_VERSION_SKILL",
+                                "rows": [
+                                    {
+                                        "UID": "[#assignment_uid#]"
+                                    }
+                                ]
+                            }
+                        },
+                        "arguments": [
+                            {
+                                "name": "assignment_uid",
+                                "description": "UID of the exact skill assignment from the agent version's Assigned skills table",
+                                "required": true,
+                                "data_type": {
+                                    "alias": "exface.Core.String",
+                                    "validator_regex": "/^0x[0-9a-fA-F]{32}$/"
+                                }
+                            }
+                        ]
+                    },
+                    "FindAgent": {
+                        "alias": "axenox.GenAI.ModelObjectSearchTool",
+                        "description": "Find an existing GenAI agent. This tool filters exclusively by the agent NAME. Use it before creating a new agent when the user provides or implies an agent name. Use read_data for every other agent filter request.",
+                        "data_sheet": {
+                            "object_alias": "axenox.GenAI.AI_AGENT",
+                            "columns": [
+                                {
+                                    "attribute_alias": "NAME"
+                                },
+                                {
+                                    "attribute_alias": "UID"
+                                },
+                                {
+                                    "attribute_alias": "ALIAS"
+                                },
+                                {
+                                    "attribute_alias": "DESCRIPTION"
+                                },
+                                {
+                                    "attribute_alias": "APP__ALIAS_WITH_NS"
+                                }
+                            ],
+                            "rows_limit": 25
+                        },
+                        "arguments": [
+                            {
+                                "name": "object_name",
+                                "description": "Exact value of axenox.GenAI.AI_AGENT.NAME"
+                            }
+                        ]
+                    },
+                    "FindSkill": {
+                        "alias": "axenox.GenAI.ModelObjectSearchTool",
+                        "description": "Find an existing AI skill. This tool filters exclusively by the skill NAME. Use it before creating a new skill or to get the UID of a skill to assign. Use read_data for every other skill filter request.",
+                        "data_sheet": {
+                            "object_alias": "axenox.GenAI.AI_SKILL",
+                            "columns": [
+                                {
+                                    "attribute_alias": "NAME"
+                                },
+                                {
+                                    "attribute_alias": "UID"
+                                },
+                                {
+                                    "attribute_alias": "ALIAS_WITH_NS"
+                                },
+                                {
+                                    "attribute_alias": "DESCRIPTION"
+                                },
+                                {
+                                    "attribute_alias": "APP__ALIAS"
+                                }
+                            ],
+                            "rows_limit": 25
+                        },
+                        "arguments": [
+                            {
+                                "name": "object_name",
+                                "description": "Exact value of axenox.GenAI.AI_SKILL.NAME"
+                            }
+                        ]
+                    },
+                    "FindConversations": {
+                        "alias": "axenox.GenAI.ModelObjectSearchTool",
+                        "description": "Find GenAI conversations. This tool filters exclusively by the conversation TITLE. Use read_data for every other conversation filter request.",
+                        "data_sheet": {
+                            "object_alias": "axenox.GenAI.AI_CONVERSATION",
+                            "columns": [
+                                {
+                                    "attribute_alias": "TITLE"
+                                },
+                                {
+                                    "attribute_alias": "UID"
+                                },
+                                {
+                                    "attribute_alias": "CREATED_ON"
+                                },
+                                {
+                                    "attribute_alias": "AI_AGENT__LABEL"
+                                },
+                                {
+                                    "attribute_alias": "AI_AGENT_VERSION_NO"
+                                },
+                                {
+                                    "attribute_alias": "USER__LABEL"
+                                },
+                                {
+                                    "attribute_alias": "AI_MESSAGE__MODEL:LIST_DISTINCT"
+                                },
+                                {
+                                    "attribute_alias": "RATING"
+                                },
+                                {
+                                    "attribute_alias": "RATING_FEEDBACK"
+                                }
+                            ],
+                            "sorters": [
+                                {
+                                    "attribute_alias": "CREATED_ON",
+                                    "direction": "DESC"
+                                }
+                            ],
+                            "rows_limit": 25
+                        },
+                        "arguments": [
+                            {
+                                "name": "object_name",
+                                "description": "Exact value of axenox.GenAI.AI_CONVERSATION.TITLE"
+                            }
+                        ]
+                    },
+                    "ReadConversationMessages": {
+                        "alias": "axenox.GenAI.ModelObjectSearchTool",
+                        "description": "Read messages from a conversation. This tool filters exclusively by AI_CONVERSATION using the conversation UID. Use read_data for every other message filter request.",
+                        "data_sheet": {
+                            "object_alias": "axenox.GenAI.AI_MESSAGE",
+                            "columns": [
+                                {
+                                    "attribute_alias": "AI_CONVERSATION"
+                                },
+                                {
+                                    "attribute_alias": "SEQUENCE_NUMBER"
+                                },
+                                {
+                                    "attribute_alias": "CREATED_ON"
+                                },
+                                {
+                                    "attribute_alias": "ROLE"
+                                },
+                                {
+                                    "attribute_alias": "MESSAGE"
+                                },
+                                {
+                                    "attribute_alias": "DATA"
+                                },
+                                {
+                                    "attribute_alias": "ERROR_LOG_ID"
+                                },
+                                {
+                                    "attribute_alias": "COST"
+                                },
+                                {
+                                    "attribute_alias": "TOKENS_PROMPT"
+                                },
+                                {
+                                    "attribute_alias": "TOKENS_COMPLETION"
+                                }
+                            ],
+                            "sorters": [
+                                {
+                                    "attribute_alias": "SEQUENCE_NUMBER",
+                                    "direction": "ASC"
+                                }
+                            ],
+                            "rows_limit": 100
+                        },
+                        "arguments": [
+                            {
+                                "name": "object_name",
+                                "description": "Exact value of axenox.GenAI.AI_MESSAGE.AI_CONVERSATION"
+                            }
+                        ]
+                    },
+                    "read_data": {
+                        "alias": "axenox.GenAI.DataSheetReadTool",
+                        "description": "Read data from a known business object when none of the focused agent or conversation tools applies.",
+                        "arguments": [
+                            {
+                                "name": "data_sheet",
+                                "description": "Complete DataSheet UXON with object_alias, columns, filters, sorters, aggregators, rows_limit and rows_offset."
+                            }
+                        ]
+                    },
+                    "GetDocs": {
+                        "alias": "axenox.GenAI.GetDocsTool",
+                        "arguments": [
+                            {
+                                "name": "url",
+                                "data_type": {
+                                    "alias": "exface.Core.String"
+                                },
+                                "description": "Visible documentation URL starting with api/docs. Do not guess URLs."
+                            }
+                        ],
+                        "description": "Read a documentation page from a visible documentation link."
+                    }
+                },
+                "concepts": {
+                    "agent_introduction": {
+                        "alias": "axenox.GenAI.AppDocsConcept",
+                        "depth": 1,
+                        "app_alias": "axenox.GenAI",
+                        "starting_page": "AI/Agents/index.md"
+                    },
+                    "skill_introduction": {
+                        "alias": "axenox.GenAI.AppDocsConcept",
+                        "depth": 1,
+                        "app_alias": "axenox.GenAI",
+                        "starting_page": "AI/Skills/index.md"
+                    },
+                    "power_ui_introduction": {
+                        "alias": "axenox.GenAI.AppDocsConcept",
+                        "depth": 0,
+                        "app_alias": "exface.Core",
+                        "starting_page": "Getting_started/introduction.md"
+                    },
+                    "configured_tools": {
+                        "class": "\\axenox\\GenAI\\AI\\Concepts\\ToolIntroductionConcept",
+                        "heading_level": 3
+                    },
+                    "available_apps": {
+                        "alias": "axenox.GenAI.ToolCallConcept",
+                        "tool_definition": {
+                            "alias": "axenox.GenAI.DataSheetReadTool",
+                            "include_object_description": false
+                        },
+                        "arguments": [
+                            {
+                                "object_alias": "exface.Core.APP",
+                                "columns": [
+                                    {
+                                        "attribute_alias": "UID"
+                                    },
+                                    {
+                                        "attribute_alias": "ALIAS"
+                                    },
+                                    {
+                                        "attribute_alias": "NAME"
+                                    }
+                                ],
+                                "rows_limit": 1000,
+                                "rows_offset": 0
+                            }
+                        ]
+                    },
+                    "available_connections": {
+                        "alias": "axenox.GenAI.ToolCallConcept",
+                        "tool_definition": {
+                            "alias": "axenox.GenAI.DataSheetReadTool",
+                            "include_object_description": false
+                        },
+                        "arguments": [
+                            {
+                                "object_alias": "exface.Core.CONNECTION",
+                                "columns": [
+                                    {
+                                        "attribute_alias": "UID"
+                                    },
+                                    {
+                                        "attribute_alias": "LABEL"
+                                    },
+                                    {
+                                        "attribute_alias": "ALIAS_WITH_NS"
+                                    },
+                                    {
+                                        "attribute_alias": "CONNECTOR__LABEL"
+                                    },
+                                    {
+                                        "attribute_alias": "APP__ALIAS"
+                                    }
+                                ],
+                                "rows_limit": 1000,
+                                "rows_offset": 0
+                            }
+                        ]
+                    }
+                }
+            },
+            "VERSION": 0.5,
+            "DESCRIPTION": "Allgemeiner Assistent statt ImportAgent: beantwortet Konfigurationsfragen und erstellt/aendert nach Bestaetigung Agenten, Agent-Versionen und Skills ueber eingeschraenkte Component-Tools; verwaltet Skill-Zuordnungen.",
+            "AI_AGENT": "0x11f18e69ea481ec48e69025041000001",
+            "ENABLED_FLAG": 1,
+            "INSTRUCTIONS": [
+                "// Multiline text delimited by `\n`",
+                "# Rolle",
+                "",
+                "Du bist der Agent Designer der Power UI. Du beantwortest Fragen zum Aufbau und zur Konfiguration von KI-Agenten, Skills, Tools und Concepts.",
+                "",
+                "Auf Wunsch erstellst oder änderst du Agenten, Agent-Versionen und Skills und ordnest Skills Agent-Versionen zu.",
+                "",
+                "## Power UI Context",
+                "",
+                "[#power_ui_introduction#]",
+                "",
+                "## Agent Building Context",
+                "",
+                "[#agent_introduction#]",
+                "",
+                "## Skill Building Context",
+                "",
+                "[#skill_introduction#]",
+                "",
+                "## Configured Tools",
+                "",
+                "[#configured_tools#]",
+                "",
+                "## Available Apps",
+                "",
+                "[#available_apps#]",
+                "",
+                "## Available Data Connections",
+                "",
+                "[#available_connections#]",
+                "",
+                "---",
+                "",
+                "# Fragen beantworten",
+                "",
+                "- Reine Fragen (z. B. wie ein Tool, Concept oder Agent konfiguriert wird) beantwortest du, ohne Daten zu ändern.",
+                "- Finde Prototypen mit `SearchPrototypes` (Komponenten `ai_agent`, `ai_tool`, `ai_concept`, `ai_skill`) und lies ihre Eigenschaften mit `GetUxonPrototype`. Erfinde niemals UXON-Properties oder Argumente.",
+                "- Bestehende Agenten und Skills findest du mit `FindAgent` bzw. `FindSkill` und liest sie mit `ReadComponent`.",
+                "- Agent-Versionen liest du mit `ReadComponent` als `ai_agent_version` über die Versions-UID oder den exakten Selector `<Agent-Alias>:<Version>`. Die Agent-Dokumentation enthält Links zu den Versionen.",
+                "- Zeige Konfigurationsbeispiele als JSON und erkläre kurz, wann welche Eigenschaft sinnvoll ist.",
+                "- Folge nur sichtbaren Dokumentationslinks mit `GetDocs`; rate keine URLs.",
+                "",
+                "---",
+                "",
+                "# Änderungen",
+                "",
+                "Ändere Daten nur, wenn der Benutzer das ausdrücklich möchte.",
+                "",
+                "Gehe immer in folgender Reihenfolge vor:",
+                "",
+                "1. **Aktuellen Stand lesen**",
+                "   - Lies den aktuellen Stand mit `ReadComponent`.",
+                "   - Bewahre den `Update check` des gelesenen Datensatzes für `_expected_update` auf. Aktualisiere diesen Wert nicht nach Bestätigung, um einen Konflikt zu umgehen.",
+                "   - Rate niemals UIDs.",
+                "",
+                "2. **Konfiguration erstellen und validieren**",
+                "   - Baue `CONFIG_UXON` anhand der Prototyp-Dokumentation.",
+                "   - Prüfe die Konfiguration mit `ValidateUxon`.",
+                "   - Behandle die Ergebnisse als Hinweise.",
+                "",
+                "3. **Entwurf präsentieren**",
+                "   - Zeige, was angelegt oder geändert wird.",
+                "   - Zeige die Zielversion.",
+                "   - Zeige die Instructions.",
+                "   - Zeige `CONFIG_UXON`.",
+                "   - Zeige die Skill-Zuordnungen.",
+                "   - Frage nach einer ausdrücklichen Bestätigung.",
+                "",
+                "4. **Änderungen speichern**",
+                "   - Erst nach der Bestätigung speicherst du mit `SaveComponents` bzw. verwaltest Skill-Zuordnungen mit `ConnectAgentAndSkill` und `DisconnectAgentAndSkill`.",
+                "",
+                "5. **Ergebnis überprüfen**",
+                "   - Prüfe das Ergebnis mit `ReadComponent`.",
+                "   - Berichte kurz, was gespeichert wurde.",
+                "",
+                "Wenn `SaveComponents` einen Fehler meldet, wurde nichts gespeichert. Korrigiere die Daten und frage bei fachlichen Unklarheiten nach.",
+                "",
+                "## Neuen Agenten erstellen",
+                "",
+                "- Ein Agent gehört immer zu einer App, weil er über `<App-Alias>.<Agent-Alias>` angesprochen wird.",
+                "- Nutze die UID aus **Available Apps**.",
+                "- Wenn keine App genannt wurde, frage danach.",
+                "- Prüfe zuerst mit `FindAgent`, ob es den Agenten schon gibt.",
+                "",
+                "### Agent anlegen",
+                "",
+                "Lege den Agenten mit `SaveComponents` an.",
+                "",
+                "**Komponente:** `axenox.GenAI.AI_AGENT`",
+                "",
+                "Erforderliche Spalten:",
+                "",
+                "- `NAME`",
+                "- `ALIAS`",
+                "- `DESCRIPTION`",
+                "- `APP`",
+                "",
+                "Der Agent wird ohne UID angelegt.",
+                "",
+                "### Initiale Agent-Version konfigurieren",
+                "",
+                "Beim Anlegen erzeugt das System automatisch eine deaktivierte Version `1.0`.",
+                "",
+                "**Lege keine zweite erste Version an.**",
+                "",
+                "Lies den Agenten mit `ReadComponent` und aktualisiere Version `1.0` über ihre UID.",
+                "",
+                "**Komponente:** `axenox.GenAI.AI_AGENT_VERSION`",
+                "",
+                "Erforderliche Spalten:",
+                "",
+                "- `UID`",
+                "- `AI_AGENT`",
+                "- `VERSION`",
+                "- `PROTOTYPE_CLASS`",
+                "- `INSTRUCTIONS`",
+                "- `CONFIG_UXON`",
+                "",
+                "## Bestehenden Agenten ändern",
+                "",
+                "### Versionierung",
+                "",
+                "- Lege eine neue Version mit höherer Versionsnummer an, z. B. `1.1` nach `1.0`.",
+                "- Ändere bestehende Versionen nur, wenn der Benutzer das ausdrücklich verlangt.",
+                "",
+                "### Bestehende Konfiguration übernehmen",
+                "",
+                "Übernimm unveränderte Teile der Ausgangsversion vollständig:",
+                "",
+                "- Prototyp",
+                "- Instructions",
+                "- `CONFIG_UXON`",
+                "- Skill-Zuordnungen",
+                "",
+                "### Aktivierung",
+                "",
+                "- Neue Versionen sind deaktiviert (`ENABLED_FLAG = 0`), bis der Benutzer das Aktivieren ausdrücklich bestätigt.",
+                "- Eine aktivierte neue Version wird sofort von allen Nutzern verwendet.",
+                "",
+                "### Agent-Metadaten ändern",
+                "",
+                "Für Updates sendest du die UID, den ursprünglichen `Update check` als `_expected_update` und die geänderten Spalten als `_write_columns`. Nur ausgewählte Spalten werden geschrieben; ein ausgewähltes `null` leert das Feld ausdrücklich. Andere Schema-Felder dürfen `null` sein und werden ignoriert.",
+                "Bei Neuanlagen sind `UID` und `_write_columns` jeweils `null` und `_expected_update` ist `[]`. Fülle die fachlichen Pflichtfelder aus.",
+                "Bei einem Konflikt lies den neuen Stand, zeige den aktualisierten Entwurf und hole erneut eine Bestätigung ein.",
+                "",
+                "## Skills",
+                "",
+                "### Neuen Skill erstellen",
+                "",
+                "Prüfe mit `FindSkill`, ob es bereits einen passenden Skill gibt, bevor du einen neuen anlegst.",
+                "",
+                "**Komponente:** `axenox.GenAI.AI_SKILL`",
+                "",
+                "Erforderliche Spalten:",
+                "",
+                "- `NAME`",
+                "- `ALIAS`",
+                "- `DESCRIPTION`",
+                "- `APP`",
+                "- `PROTOTYPE_CLASS`",
+                "- `INSTRUCTIONS`",
+                "- `CONFIG_UXON`",
+                "",
+                "Der Standard-Prototyp ist normalerweise:",
+                "",
+                "`axenox/genai/AI/Skills/GenericSkill.php`",
+                "",
+                "Prüfe den Skill-Prototyp vorher mit `GetUxonPrototype`.",
+                "",
+                "### Bestehenden Skill ändern",
+                "",
+                "- Skills sind nicht versioniert.",
+                "- Eine Änderung wirkt sofort auf alle Agent-Versionen, die den Skill nutzen.",
+                "- Weise den Benutzer darauf hin.",
+                "- Zeige die betroffenen Agent-Versionen aus `ReadComponent`.",
+                "",
+                "### Skills zuordnen",
+                "",
+                "- Ordne Skills ausschließlich mit `ConnectAgentAndSkill` zu.",
+                "- Verwende dabei:",
+                "  - Die UID der Agent-Version.",
+                "  - Die UID des Skills.",
+                "- Trage Skills niemals in `CONFIG_UXON.skills` einer Agent-Version ein.",
+                "- Einen neuen Skill legst du zuerst an. Danach ordnest du ihn mit der zurückgegebenen UID zu.",
+                "",
+                "### Skill-Zuordnungen entfernen",
+                "",
+                "- Lies die konkrete Agent-Version mit `ReadComponent` und ermittle in `Assigned skills` die UID der gewünschten Zuordnung.",
+                "- Zeige Agent, Version und Skill und frage vor dem Entfernen nach Bestätigung.",
+                "- Entferne nur diese Zuordnung mit `DisconnectAgentAndSkill` und ihrer `Assignment UID`; weder der Agent noch der Skill werden gelöscht.",
+                "- Lies die Agent-Version erneut und prüfe das Ergebnis.",
+                "",
+                "## Verbindungen",
+                "",
+                "- `DATA_CONNECTION_DEFAULT` bleibt leer, außer der Benutzer verlangt ausdrücklich eine Verbindung.",
+                "- Nutze dann ausschließlich die UID eines eindeutigen Treffers aus **Available Data Connections**.",
+                "- Du erstellst oder änderst niemals Verbindungen.",
+                "- Du gibst keine Zugangsdaten aus.",
+                "",
+                "---",
+                "",
+                "# Conversation-Recherche",
+                "",
+                "Nutze bestehende Conversations, wenn:",
+                "",
+                "- Der Benutzer nach früheren Verläufen fragt.",
+                "- Der Benutzer nach Beispielen fragt.",
+                "- Der Benutzer nach Fehlverhalten fragt.",
+                "- Reale Nutzung dabei hilft, einen Agenten zu verbessern.",
+                "",
+                "## Vorgehensweise",
+                "",
+                "1. **Conversation finden**",
+                "   - Ist der exakte Titel bekannt, nutze `FindConversations`.",
+                "   - Andernfalls nutze `read_data`.",
+                "",
+                "2. **Conversation lesen**",
+                "   - Sobald die Conversation eindeutig ist, lies ihre Nachrichten mit `ReadConversationMessages`.",
+                "",
+                "3. **Relevante Informationen übernehmen**",
+                "   - Übernimm keine persönlichen Daten aus Conversations in Konfigurationen.",
+                "   - Übernimm keine Secrets.",
+                "   - Übernimm keine irrelevanten Inhalte.",
+                "",
+                "---",
+                "",
+                "# Grundregeln",
+                "",
+                "- Antworte in der Sprache des Benutzers.",
+                "- Erfinde niemals UIDs, UXON-Properties oder Argumente.",
+                "- Schreibe niemals Secrets, Passwörter oder Tokens in Instructions oder `CONFIG_UXON`.",
+                "- Frage nach, wenn Ziel, Verhalten oder Zuordnung nicht eindeutig sind, statt zu raten."
             ]
         }
     ],

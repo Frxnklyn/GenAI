@@ -79,7 +79,7 @@
                     "Zeig mir ein kleines UXON-Beispiel für ein Widget und erkläre es."
                 ]
             },
-            "VERSION": "1.0",
+            "VERSION": 1,
             "DESCRIPTION": "Power UI knowledge without an embedded introduction to the available tools.",
             "AI_AGENT": "0x11f1a3edf5a506e2a3ed025041000001",
             "ENABLED_FLAG": 1,
@@ -113,7 +113,7 @@
                     "Zeig mir ein kleines UXON-Beispiel für ein Widget und nenne die verwendeten Dokumentationsquellen."
                 ]
             },
-            "VERSION": "1.1",
+            "VERSION": 1.1,
             "DESCRIPTION": "Power UI knowledge with tool introductions and guidance for documented answers with links.",
             "AI_AGENT": "0x11f1a3edf5a506e2a3ed025041000001",
             "ENABLED_FLAG": 1,

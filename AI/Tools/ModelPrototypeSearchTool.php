@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\ComponentRestrictionToolTrait;
 use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
@@ -32,11 +33,15 @@ use exface\Core\Interfaces\WorkbenchInterface;
  * 
  * ```
  * 
+ * Use `allowed_apps` or `allowed_components` to limit the searchable component types - e.g. 
+ * `{"allowed_apps": ["axenox.GenAI"]}` for AI agents, skills, tools, and concepts only.
+ * 
  * @author Andrej Kabachnik
  */
 class ModelPrototypeSearchTool extends AbstractAiTool
 {
     use SearchToolTrait;
+    use ComponentRestrictionToolTrait;
 
     public const ARG_SEARCH_QUERY = 'search_query';
     public const ARG_COMPONENT = 'component';
@@ -60,6 +65,7 @@ class ModelPrototypeSearchTool extends AbstractAiTool
         if (! $component) {
             throw new AiToolRuntimeError($this, $prompt, 'Missing required argument: component');
         }
+        $this->assertComponentAllowed($component, $prompt);
         
         $resultSheet = $this->getWorkbench()->getComponentRegistry()->searchPrototypes($query, $component, $rowsLimit, $rowsOffset);
         $markdown = $this->buildMarkdownSearchResult($resultSheet, $query, $component);
@@ -118,6 +124,17 @@ MD;
 
         $md .= MarkdownDataType::buildMarkdownTableFromArray($rows);
         return $md;
+    }
+
+    /**
+     * Returns the arguments with the component enum limited to the allowed component types.
+     * 
+     * {@inheritDoc}
+     * @see AbstractAiTool::getArguments()
+     */
+    public function getArguments(): array
+    {
+        return $this->restrictComponentArgument(parent::getArguments(), self::ARG_COMPONENT);
     }
 
     /**

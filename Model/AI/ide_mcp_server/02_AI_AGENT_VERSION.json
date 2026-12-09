@@ -70,7 +70,7 @@
             "PROTOTYPE_CLASS": "axenox/genai/AI/Agents/McpServer.php",
             "DATA_CONNECTION_DEFAULT": null,
             "CONFIG_UXON": null,
-            "VERSION": "1.0",
+            "VERSION": 1,
             "DESCRIPTION": "",
             "AI_AGENT": "0x11f19cf435bc599a9cf4025041000001",
             "ENABLED_FLAG": 1,

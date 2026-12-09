@@ -491,6 +491,49 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 **Ergebnis.** Das JSON-Ergebnis nennt für jede Komponente den Status `referenced` oder `created` und die zugehörigen UIDs. Vorhandene Referenzen werden gegen das in der Registry festgelegte Metaobjekt geprüft, aber niemals aktualisiert.
 
+## `ModelComponentImportTool`
+
+**Alias:** `axenox.GenAI.ModelComponentImportTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentImportTool)
+
+**Zweck.** Erstellt oder ändert Modellkomponenten anhand der `save_component_data`-Templates der Komponenten-Registry.
+
+**Verwenden, wenn.** Ein Agent neue Komponenten anlegen oder vorhandene ändern soll, beispielsweise der Agent Designer beim Erstellen von KI-Agenten, Agent-Versionen und Skills.
+
+**Nicht verwenden, wenn.** Verwenden Sie das Tool nicht zum Löschen von Komponenten oder zum Schreiben von Daten, die keine registrierte Komponente sind.
+
+| UXON-Eigenschaft | Standard | Beschreibung |
+| --- | --- | --- |
+| `allowed_components` | alle | Nur diese Komponententypen (Registry-Schlüssel wie `ai_agent`, `ai_agent_version`, `ai_skill`) dürfen geschrieben werden. |
+| `allowed_apps` | alle | Nur Komponententypen, die von diesen Apps registriert wurden (beispielsweise `axenox.GenAI`), dürfen geschrieben werden. Zusammen mit `allowed_components` ist ein Typ erlaubt, wenn er in einer der beiden Listen vorkommt. |
+
+| Argument | Erforderlich | Beschreibung |
+| --- | --- | --- |
+| `data_sheet` | Ja | Ein DataSheet mit `object_alias` und `rows` oder eine Liste davon. Zeilen ohne `UID` werden angelegt, Zeilen mit vorhandener `UID` aktualisiert. |
+
+**Schreibsicherheit.** Vor dem Schreiben wird jedes DataSheet gegen die Templates der erlaubten Komponenten geprüft: Sein `object_alias` muss zu einer erlaubten Komponente gehören, Zeilen dürfen nur Template-Spalten enthalten, verschachtelte Daten sind nur in Spalten mit `nested_data`-Template zulässig, und andere Eigenschaften als `object_alias` und `rows` (beispielsweise `filters`) werden abgelehnt. Alle DataSheets eines Aufrufs werden in einer gemeinsamen Transaktion gespeichert. Verschachtelte Daten ersetzen alle vorhandenen Kindzeilen einer aktualisierten Komponente. Komponenten, deren Kinder Aktualisierungen überstehen müssen (etwa Agent-Versionen), werden deshalb als eigene Komponenten statt als `nested_data` registriert.
+
+Zeilen verwenden zusätzlich zwei Import-Steuerfelder. Bei Neuanlagen sind `UID` und
+`_write_columns` jeweils `null`, `_expected_update` ist `[]`; fachliche Pflichtwerte müssen
+ausgefüllt werden. Bei Updates nennt `_write_columns` genau die zu ändernden Attribute.
+Andere Felder werden ignoriert, auch die Null-Platzhalter strikter LLM-Schemas.
+Ein ausgewähltes `null` leert das Attribut ausdrücklich. Die UID ist kein schreibbares Feld.
+
+Bei Objekten mit Timestamp-Konfliktprüfung werden alle `Update check`-Einträge aus der
+ursprünglich gelesenen Komponenten-Dokumentation als `_expected_update` mitgegeben
+(Liste von `{"attribute": "MODIFIED_ON", "value": "<gelesener Zeitstempel>"}`).
+Fehlende oder veraltete Werte verhindern den Aufruf; sie werden nicht durch frisch geladene
+Zeitstempel ersetzt. Nach einem Konflikt muss der neue Stand gelesen und ein neuer Entwurf
+bestätigt werden. Unbekannte UIDs und ungültige Batch-Einträge werden abgelehnt statt angelegt
+oder übersprungen. Unterschiedlich befüllte Zeilen werden innerhalb derselben Transaktion
+einzeln geschrieben.
+
+Der Update-Vertrag ändert sich damit: Bestehende Aufrufer müssen die explizite Feldauswahl und
+gegebenenfalls die gelesenen Zeitstempel mitgeben. Die Steuerfelder werden nicht als Attribute
+gespeichert. Der Designer darf alle registrierten Component-Typen lesen; schreiben darf er
+weiterhin nur Agenten, Agent-Versionen und Skills.
+
+**Ergebnis.** Das Markdown-Ergebnis nennt je Objekt die Anzahl gespeicherter Zeilen und ihre UIDs, sodass neue Komponenten in Folgeaufrufen referenziert werden können. Fehler werden als Tool-Fehler zurückgegeben und hinterlassen keine Teiländerungen.
+
 ## `NotesWriteTool`
 
 **Alias:** `axenox.GenAI.NotesWriteTool` | [UXON-Prototyp](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CNotesWriteTool)
@@ -649,7 +692,12 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 | `rows_limit` | Nein | Optionale maximale Zeilenanzahl. Standard ist `50`. |
 | `rows_offset` | Nein | Optionaler Pagination-Offset. Standard ist `0`. |
 
-**Verwendung.** Das Tool liest `exface.Core.SEARCH_RESULT` mit vordefinierten Spalten und einem UXON-Suchfilter. Sie übergeben den Suchbegriff und optional einen Registry-Komponentenschlüssel, um `COMPONENT` auf exakte Gleichheit zu filtern. Das Argument `component` ersetzt `object_type`; passen Sie bestehende Tool-Argumentkonfigurationen entsprechend an.
+| UXON-Eigenschaft | Standard | Beschreibung |
+| --- | --- | --- |
+| `allowed_components` | alle | Nur Verwendungen in diesen Komponententypen suchen. |
+| `allowed_apps` | alle | Nur Verwendungen in Komponententypen suchen, die von diesen Apps registriert wurden. Zusammen mit `allowed_components` ist ein Typ erlaubt, wenn er in einer der beiden Listen vorkommt. |
+
+**Verwendung.** Das Tool liest `exface.Core.SEARCH_RESULT` mit vordefinierten Spalten und einem UXON-Suchfilter. Sie übergeben den Suchbegriff und optional einen Registry-Komponentenschlüssel, um `COMPONENT` auf exakte Gleichheit zu filtern. Das Argument `component` ersetzt `object_type`; passen Sie bestehende Tool-Argumentkonfigurationen entsprechend an. Mit einer Einschränkung bietet der Enum `component` nur erlaubte Typen an, andere Typen werden abgelehnt, und Suchen ohne `component` liefern nur Verwendungen in erlaubten Typen.
 
 **So sieht es aus.** Die KI gibt einen Suchbegriff ein, zum Beispiel `search_query = "\"exface.Core.USER\""`, und bekommt dazu passende Verwendungs-Trefferzeilen zurück.
 
@@ -661,6 +709,11 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 
 **Zweck.** Gibt Registry-Dokumentation für eine bekannte ExFace-Modellkomponente zurück, beispielsweise eine Aktion, ein Objekt oder eine Seite.
 
+Für `ai_agent_version` wird eine Versions-UID oder der exakte Selektor `<Agent-Alias>:<Version>`
+übergeben. Die Dokumentation von Agenten und Skills verlinkt auf die Versionsdokumentation;
+diese zeigt auch die UIDs der Skill-Zuordnungen. Der Agent Designer kann damit nach Bestätigung
+einzelne Zuordnungen entfernen, ohne Agent, Version oder Skill zu löschen.
+
 **Verwenden, wenn.** Komponententyp und Selektor bereits bekannt sind und der Agent verbindliche Metadaten benötigt, bevor er die Komponente referenziert oder konfiguriert.
 
 **Nicht verwenden, wenn.** Dieses Tool ist keine breit angelegte Ermittlungssuche. Verwenden Sie `ModelObjectInfoTool`, wenn ein Objekt noch identifiziert werden muss, oder ein spezialisiertes Widget-Tool für Widget-Details.
@@ -670,9 +723,14 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 | `component` | Ja | Komponententyp, beispielsweise `action`, `object` oder `page`. Verwendet den Core-Enum `ModelComponentDataType`, einschließlich der Komponentenschlüssel installierter Apps. |
 | `selector` | Ja | Alias oder Selektor der Komponente. |
 
-**Verwendung.** Das Modell übergibt den Registry-Komponententyp und seinen Selektor. Verwenden Sie nach Möglichkeit kanonische Aliasse.
+| UXON-Eigenschaft | Standard | Beschreibung |
+| --- | --- | --- |
+| `allowed_components` | alle | Nur diese Komponententypen beschreiben, beispielsweise `["ai_agent", "ai_skill"]`. |
+| `allowed_apps` | alle | Nur Komponententypen beschreiben, die von diesen Apps registriert wurden. Zusammen mit `allowed_components` ist ein Typ erlaubt, wenn er in einer der beiden Listen vorkommt. |
 
-**Ergebnis und Grenzen.** Das Ergebnis ist die von der Komponenten-Registry zurückgegebene Dokumentation. Unbekannte Komponententypen oder Selektoren können nicht aufgelöst werden.
+**Verwendung.** Das Modell übergibt den Registry-Komponententyp und seinen Selektor. Verwenden Sie nach Möglichkeit kanonische Aliasse. Mit einer Einschränkung bietet der Enum `component` nur erlaubte Typen an, und andere Typen werden beim Aufruf abgelehnt.
+
+**Ergebnis und Grenzen.** Das Ergebnis ist die von der Komponenten-Registry zurückgegebene Dokumentation. Unbekannte Komponententypen oder Selektoren können nicht aufgelöst werden. KI-Agenten werden mit allen Versionen und UIDs sowie den Skills, Tools, Concepts, Instructions und der geschwärzten Konfiguration der ausgewählten Version beschrieben (`<alias>:<version>`, standardmäßig die neueste, deaktivierte Versionen eingeschlossen). KI-Skills werden mit ihren Tools, verschachtelten Skills, Concepts, Instructions und den Agent-Versionen beschrieben, die sie verwenden.
 
 ## `ModelPrototypeSearchTool`
 
@@ -687,6 +745,8 @@ Das vollständige Ergebnis beginnt mit einer Zusammenfassung der Suche. Auszüge
 | UXON-Eigenschaft | Standard | Beschreibung |
 | --- | --- | --- |
 | `include_prototype_info_if_not_more_results_than` | `1` | Hängt automatisch die Ausgabe von `ModelPrototypeInfoTool` an, wenn die Suche höchstens so viele Treffer liefert. Mit `0` wird die Erweiterung deaktiviert. |
+| `allowed_components` | alle | Nur Prototypen dieser Komponententypen suchen. |
+| `allowed_apps` | alle | Nur Prototypen von Komponententypen suchen, die von diesen Apps registriert wurden, beispielsweise `axenox.GenAI` für Agenten, Tools, Concepts und Skills. Zusammen mit `allowed_components` ist ein Typ erlaubt, wenn er in einer der beiden Listen vorkommt. |
 
 | Argument | Erforderlich | Beschreibung |
 | --- | --- | --- |

@@ -1,8 +1,10 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\ComponentRestrictionToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
+use axenox\GenAI\Exceptions\AiToolRuntimeError;
 use axenox\GenAI\Exceptions\AiToolRuntimeWarning;
 use axenox\GenAI\Interfaces\AiTaskHandlerInterface;
 use exface\Core\Interfaces\Tasks\TaskInterface;
@@ -23,12 +25,19 @@ use exface\Core\Interfaces\WorkbenchInterface;
  * 
  * ```
  * 
+ * Use `allowed_apps` or `allowed_components` to limit the component types the tool may describe:
  * 
+ * ```json
+ * {"alias": "axenox.GenAI.ModelComponentInfoTool", "allowed_apps": ["axenox.GenAI"]}
+ * 
+ * ```
  * 
  * @author GitHub Copilot
  */
 class ModelComponentInfoTool extends AbstractAiTool
 {
+    use ComponentRestrictionToolTrait;
+
     const ARG_COMPONENT = 'component';
     const ARG_SELECTOR = 'selector';
 
@@ -36,6 +45,7 @@ class ModelComponentInfoTool extends AbstractAiTool
      * Executes the configured tool and returns its typed outcome.
      * 
      * @throws AiToolRuntimeWarning
+     * @throws AiToolRuntimeError if the component type is not allowed
      * @param AiTaskHandlerInterface $agent
      * @param TaskInterface $prompt
      * @param array<array-key,mixed> $arguments
@@ -45,6 +55,7 @@ class ModelComponentInfoTool extends AbstractAiTool
     {
         list($component, $selector) = $arguments;
         $component = trim(mb_strtolower($component));
+        $this->assertComponentAllowed($component, $prompt);
         
         $registry = $this->getWorkbench()->getComponentRegistry();
         switch (true) {
@@ -55,6 +66,17 @@ class ModelComponentInfoTool extends AbstractAiTool
         }
         
         return new AiToolResultString($this->getWorkbench(), $markdown, $this->getReturnDataType());
+    }
+
+    /**
+     * Returns the arguments with the component enum limited to the allowed component types.
+     * 
+     * {@inheritDoc}
+     * @see AbstractAiTool::getArguments()
+     */
+    public function getArguments(): array
+    {
+        return $this->restrictComponentArgument(parent::getArguments(), self::ARG_COMPONENT);
     }
 
     /**

@@ -485,6 +485,47 @@ The full result starts with a search summary. Extracts include source line numbe
 
 **Result.** The JSON result lists every component, whether it was `referenced` or `created`, and its UID values. Existing references are checked against the registry-defined metaobject but never updated.
 
+## `ModelComponentImportTool`
+
+**Alias:** `axenox.GenAI.ModelComponentImportTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CModelComponentImportTool)
+
+**Purpose.** Creates or updates model components using the `save_component_data` templates of the component registry.
+
+**Use when.** An agent needs to create new components or change existing ones, for example the Agent Designer creating AI agents, agent versions, and skills.
+
+**Do not use when.** Do not use it to delete components or to write data that is not a registered component.
+
+| UXON property | Default | Description |
+| --- | --- | --- |
+| `allowed_components` | all | Only these component types (registry keys such as `ai_agent`, `ai_agent_version`, `ai_skill`) can be written. |
+| `allowed_apps` | all | Only component types registered by these apps (for example `axenox.GenAI`) can be written. Combined with `allowed_components`, a type is allowed if it matches either list. |
+
+| Argument | Required | Description |
+| --- | --- | --- |
+| `data_sheet` | Yes | A DataSheet with `object_alias` and `rows`, or an array of them. Rows without `UID` are created; rows with an existing `UID` are updated. |
+
+**Write safety.** Before anything is written, every DataSheet is checked against the save templates of the allowed components: its `object_alias` must belong to an allowed component, rows may only contain template columns, nested data is only accepted in columns with a `nested_data` template, and properties other than `object_alias` and `rows` (for example `filters`) are rejected. All DataSheets of one call are saved in a single transaction. Nested data replaces all existing child rows of an updated component, so components whose children must survive updates (such as agent versions) are registered as separate components instead of `nested_data`.
+
+Rows additionally use two import controls. For creation, set `UID` and `_write_columns` to
+`null` and `_expected_update` to `[]`; supply the required business values. For updates,
+`_write_columns` must list exactly the attributes to change. Other attributes are ignored,
+including null placeholders required by strict LLM schemas. A selected null explicitly clears
+that attribute. The UID is never a writable field.
+
+For objects with timestamp conflict checks, copy every `Update check` entry from the original
+component documentation into `_expected_update` (an array of `{"attribute": "MODIFIED_ON",
+"value": "<read timestamp>"}` entries). Missing or stale tokens reject the call; they are not
+replaced with fresh timestamps. Read the current state and obtain confirmation for a new draft
+after a conflict. Unknown UIDs and malformed batch entries are rejected, not silently created
+or skipped. Sparse rows are written separately within the same transaction.
+
+This changes the update contract: existing tool callers must supply the explicit field mask
+and, where applicable, read-snapshot timestamps. These controls are consumed by the import
+tool, not stored as object attributes. The Designer can read all registered component types,
+but its write allowlist remains limited to agents, agent versions and skills.
+
+**Result.** The Markdown result lists the number of saved rows and their UIDs per object, so new components can be referenced in subsequent calls. Errors are returned as tool errors and leave no partial changes.
+
 ## `NotesWriteTool`
 
 **Alias:** `axenox.GenAI.NotesWriteTool` | [UXON prototype](api/docs/exface/Core/Docs/UXON/UXON_prototypes.md?selector=%5Caxenox%5CGenAI%5CAI%5CTools%5CNotesWriteTool)
@@ -643,7 +684,12 @@ The full result starts with a search summary. Extracts include source line numbe
 | `rows_limit` | No | Optional maximum row count. Defaults to `50`. |
 | `rows_offset` | No | Optional pagination offset. Defaults to `0`. |
 
-**How to use.** The tool reads `exface.Core.SEARCH_RESULT` with predefined columns and a UXON search filter. Provide the search term and optionally a registry component key to filter `COMPONENT` by exact equality. The `component` argument replaces `object_type`; update existing tool argument configurations accordingly.
+| UXON property | Default | Description |
+| --- | --- | --- |
+| `allowed_components` | all | Only search usages in these component types. |
+| `allowed_apps` | all | Only search usages in component types registered by these apps. Combined with `allowed_components`, a type is allowed if it matches either list. |
+
+**How to use.** The tool reads `exface.Core.SEARCH_RESULT` with predefined columns and a UXON search filter. Provide the search term and optionally a registry component key to filter `COMPONENT` by exact equality. The `component` argument replaces `object_type`; update existing tool argument configurations accordingly. With a restriction, the `component` enum only offers allowed types, other types are rejected, and searches without `component` only return usages in allowed types.
 
 **What it looks like.** The AI enters a search term, for example `search_query = "\"exface.Core.USER\""`, and receives matching usage rows.
 
@@ -655,6 +701,11 @@ The full result starts with a search summary. Extracts include source line numbe
 
 **Purpose.** Returns registry documentation for a known ExFace model component such as an action, object, or page.
 
+For `ai_agent_version`, pass a version UID or an exact `<agent alias>:<version>` selector.
+Agent and skill documentation link to version documentation, which lists skill assignment UIDs.
+The Agent Designer uses those UIDs to disconnect individual assignments after confirmation;
+this does not delete the agent, version, or skill.
+
 **Use when.** The component type and selector are already known and the agent needs authoritative metadata before referencing or configuring the component.
 
 **Do not use when.** It is not a broad discovery search. Use `ModelObjectInfoTool` when an object still needs to be identified, or a specialized widget tool for widget details.
@@ -664,9 +715,14 @@ The full result starts with a search summary. Extracts include source line numbe
 | `component` | Yes | Component type, such as `action`, `object`, or `page`. Uses Core's `ModelComponentDataType` enum, including component keys contributed by installed apps. |
 | `selector` | Yes | Alias or selector of the component. |
 
-**How to use.** The model passes the registry component type and its selector. Use canonical aliases where possible.
+| UXON property | Default | Description |
+| --- | --- | --- |
+| `allowed_components` | all | Only describe these component types, for example `["ai_agent", "ai_skill"]`. |
+| `allowed_apps` | all | Only describe component types registered by these apps. Combined with `allowed_components`, a type is allowed if it matches either list. |
 
-**Result and limits.** The result is the documentation returned by the component registry. Unknown component types or selectors cannot be resolved.
+**How to use.** The model passes the registry component type and its selector. Use canonical aliases where possible. With a restriction, the `component` enum only offers allowed types and other types are rejected when the tool is called.
+
+**Result and limits.** The result is the documentation returned by the component registry. Unknown component types or selectors cannot be resolved. AI agents are described with all their versions and UIDs as well as the skills, tools, concepts, instructions, and redacted configuration of the selected version (`<alias>:<version>`, latest by default, disabled versions included). AI skills are described with their tools, nested skills, concepts, instructions, and the agent versions using them.
 
 ## `ModelPrototypeSearchTool`
 
@@ -681,6 +737,8 @@ The full result starts with a search summary. Extracts include source line numbe
 | UXON property | Default | Description |
 | --- | --- | --- |
 | `include_prototype_info_if_not_more_results_than` | `1` | Automatically appends the output of `ModelPrototypeInfoTool` when the search returns no more than this number of results. Set to `0` to disable enrichment. |
+| `allowed_components` | all | Only search prototypes of these component types. |
+| `allowed_apps` | all | Only search prototypes of component types registered by these apps, for example `axenox.GenAI` for agents, tools, concepts, and skills. Combined with `allowed_components`, a type is allowed if it matches either list. |
 
 | Argument | Required | Description |
 | --- | --- | --- |
