@@ -27,14 +27,6 @@
             "attribute_alias": "UID"
         },
         {
-            "name": "LABEL",
-            "attribute_alias": "LABEL"
-        },
-        {
-            "name": "DESCRIPTION",
-            "attribute_alias": "DESCRIPTION"
-        },
-        {
             "name": "AI_AGENT_VERSION",
             "attribute_alias": "AI_AGENT_VERSION"
         },
@@ -51,8 +43,6 @@
             "CREATED_BY_USER": "0x31000000000000000000000000000000",
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x11f1a341a2fda456a341025041000001",
-            "LABEL": "IDE MCP Server v1.0: Read and write metamodel",
-            "DESCRIPTION": null,
             "AI_AGENT_VERSION": "0x11f1966835bf1f409668025041000001",
             "AI_SKILL": "0xa8142e70f6114c9a8ad282f53cf4e137"
         }

@@ -27,14 +27,6 @@
             "attribute_alias": "UID"
         },
         {
-            "name": "LABEL",
-            "attribute_alias": "LABEL"
-        },
-        {
-            "name": "DESCRIPTION",
-            "attribute_alias": "DESCRIPTION"
-        },
-        {
             "name": "AI_AGENT_VERSION",
             "attribute_alias": "AI_AGENT_VERSION"
         },
@@ -51,8 +43,6 @@
             "CREATED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "MODIFIED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "UID": "0x5e4246bb161d1339c5aef6388bb7c1c8",
-            "LABEL": "Power UI Knowledge Assistant v1.0: Power UI Knowledge",
-            "DESCRIPTION": "",
             "AI_AGENT_VERSION": "0x11f1ae7188d9d748ae71025041000001",
             "AI_SKILL": "0x90f383b5104a4c68baecf766bed551d0"
         },
@@ -63,8 +53,6 @@
             "CREATED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "MODIFIED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "UID": "0x6b2008aeb395153bdc795557a827ee3f",
-            "LABEL": "Power UI Knowledge Assistant v1.1: Power UI Knowledge",
-            "DESCRIPTION": "",
             "AI_AGENT_VERSION": "0x11f197fe6301c3e297fe025041000001",
             "AI_SKILL": "0x90f383b5104a4c68baecf766bed551d0"
         }

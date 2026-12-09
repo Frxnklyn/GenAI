@@ -31,6 +31,14 @@
             "attribute_alias": "DEFAULT_LANGUAGE_CODE"
         },
         {
+            "name": "DESCRIPTION",
+            "attribute_alias": "DESCRIPTION"
+        },
+        {
+            "name": "DOCS_INTRO",
+            "attribute_alias": "DOCS_INTRO"
+        },
+        {
             "name": "ALIAS",
             "attribute_alias": "ALIAS"
         },
@@ -48,6 +56,8 @@
             "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
             "UID": "0x11efbd2d8f0ae0babd2dc84bd653ed63",
             "DEFAULT_LANGUAGE_CODE": "en",
+            "DESCRIPTION": null,
+            "DOCS_INTRO": null,
             "ALIAS": "axenox.GenAI",
             "NAME": "axenox AI Agents"
         }

@@ -27,14 +27,6 @@
             "attribute_alias": "UID"
         },
         {
-            "name": "LABEL",
-            "attribute_alias": "LABEL"
-        },
-        {
-            "name": "DESCRIPTION",
-            "attribute_alias": "DESCRIPTION"
-        },
-        {
             "name": "AI_AGENT_VERSION",
             "attribute_alias": "AI_AGENT_VERSION"
         },
@@ -51,8 +43,6 @@
             "CREATED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "MODIFIED_BY_USER": "0x11e8fe1c902c8ebea23ee4b318306b9a",
             "UID": "0x11f1a2e3cdcbbc60a2e3025041000001",
-            "LABEL": "Agent Designer v0.4: Long-term memory (notes)",
-            "DESCRIPTION": "TestWeise NotSkill",
             "AI_AGENT_VERSION": "0x5336e2eacaf144e68ffee6811891b0c9",
             "AI_SKILL": "0x11f186473c855c8e8647025041000001"
         }
