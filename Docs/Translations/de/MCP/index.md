@@ -15,9 +15,9 @@ Diese IDs gehören zur Installation, in der der MCP-Prozess läuft. Eine Log-ID 
 HTTP-Antwort gehört dagegen zur entfernten API und muss in deren Serverprotokollen gesucht werden.
 
 <!-- BEGIN SubPageList:depth=1 -->
-- [CLI-MCP-Server verwenden](Using_CLI_MCP_servers.md) — einen Endpoint in Power UI einrichten,
-  in VS Code oder PhpStorm hinzufügen und Freigaben festlegen.
-- [MCP-Server testen](Testing_MCP_Servers.md) — Endpoints untersuchen und automatische Prüfungen ausführen.
-- [MCP-Konversationsprotokoll](MCP_conversation_logging.md) — Gruppierung konfigurieren und die
-  Einträge der Konversationsübersicht einordnen.
+  - [CLI\-MCP\-Server verwenden](Using_CLI_MCP_servers.md)
+  - [MCP\-Konversationsprotokoll](MCP_conversation_logging.md)
+  - [MCP\-Server testen](Testing_MCP_Servers.md)
+
+
 <!-- END SubPageList -->

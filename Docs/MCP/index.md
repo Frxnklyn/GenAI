@@ -14,9 +14,9 @@ These IDs refer to the installation running the MCP process. A log ID inside an 
 body belongs to the remote API instead; look it up in that API server's logs.
 
 <!-- BEGIN SubPageList:depth=1 -->
-- [Using CLI MCP servers](Using_CLI_MCP_servers.md) — configure an endpoint in Power UI, add it to
-  VS Code or PhpStorm, and configure trust and approvals.
-- [Testing MCP servers](Testing_MCP_Servers.md) — inspect endpoints and run automated checks.
-- [MCP conversation logging](MCP_conversation_logging.md) — configure grouping and understand
-  what the conversation monitor records.
+  - [MCP conversation logging](MCP_conversation_logging.md)
+  - [Testing MCP servers](Testing_MCP_Servers.md)
+  - [Using CLI MCP servers](Using_CLI_MCP_servers.md)
+
+
 <!-- END SubPageList -->

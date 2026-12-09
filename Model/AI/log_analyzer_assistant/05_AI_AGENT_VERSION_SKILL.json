@@ -75,6 +75,56 @@
             "UID": "0x11f1bd23fed08476bd23025041000001",
             "AI_AGENT_VERSION": "0x11f1a5941ca61324a594025041000001",
             "AI_SKILL": "0x11f193839b1ab1ec9383025041000001"
+        },
+        {
+            "_EXPORT_SUMMARY": "Log analyzer assistant v2.1: Read metamodel",
+            "CREATED_ON": "2026-12-09 14:25:56",
+            "MODIFIED_ON": "2026-12-09 14:25:56",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
+            "UID": "0x11f199cf10ba9e1299cf025041000001",
+            "AI_AGENT_VERSION": "0x11f1ac2b10b4fb2eac2b025041000001",
+            "AI_SKILL": "0x5a1d8e6c2f3b4a7d9e0c1f2a3b4c5d6e"
+        },
+        {
+            "_EXPORT_SUMMARY": "Log analyzer assistant v2.1: Read code in vendor folder",
+            "CREATED_ON": "2026-12-09 14:25:56",
+            "MODIFIED_ON": "2026-12-09 14:25:56",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
+            "UID": "0x11f1a60c10ba13c0a60c025041000001",
+            "AI_AGENT_VERSION": "0x11f1ac2b10b4fb2eac2b025041000001",
+            "AI_SKILL": "0x11f193839b1ab1ec9383025041000001"
+        },
+        {
+            "_EXPORT_SUMMARY": "Log analyzer assistant v2.1: Long-term memory (notes)",
+            "CREATED_ON": "2026-12-09 14:25:56",
+            "MODIFIED_ON": "2026-12-09 14:25:56",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
+            "UID": "0x11f1b24410b9956cb244025041000001",
+            "AI_AGENT_VERSION": "0x11f1ac2b10b4fb2eac2b025041000001",
+            "AI_SKILL": "0x11f186473c855c8e8647025041000001"
+        },
+        {
+            "_EXPORT_SUMMARY": "Log analyzer assistant v2.1: Read logs",
+            "CREATED_ON": "2026-12-09 14:25:56",
+            "MODIFIED_ON": "2026-12-09 14:25:56",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
+            "UID": "0x11f1be7e10b8a8aabe7e025041000001",
+            "AI_AGENT_VERSION": "0x11f1ac2b10b4fb2eac2b025041000001",
+            "AI_SKILL": "0x11f1830f39c2a7ca830f025041000001"
+        },
+        {
+            "_EXPORT_SUMMARY": "Log analyzer assistant v2.1: Read, write and comment DevMan tickets",
+            "CREATED_ON": "2026-12-09 14:26:35",
+            "MODIFIED_ON": "2026-12-09 14:26:35",
+            "CREATED_BY_USER": "0x31000000000000000000000000000000",
+            "MODIFIED_BY_USER": "0x31000000000000000000000000000000",
+            "UID": "0x11f196ea280f85f096ea025041000001",
+            "AI_AGENT_VERSION": "0x11f1ac2b10b4fb2eac2b025041000001",
+            "AI_SKILL": "0x11f19dfab70c43809dfa025041000001"
         }
     ],
     "totals_rows": [],
