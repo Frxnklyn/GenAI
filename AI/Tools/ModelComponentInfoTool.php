@@ -21,20 +21,19 @@ use exface\Core\Interfaces\WorkbenchInterface;
 
 /**
  * Get detailed information about any model component: object, action, page, etc.
- * 
+ *
  * ```json
  * {"alias": "axenox.GenAI.ModelComponentInfoTool"}
- * 
+ *
  * ```
- * 
+ *
  * Use `allowed_apps` or `allowed_components` to limit the component types the tool may describe:
- * 
+ *
  * ```json
  * {"alias": "axenox.GenAI.ModelComponentInfoTool", "allowed_apps": ["axenox.GenAI"]}
- * 
+ *
  * ```
- * 
- * @author GitHub Copilot
+ *
  */
 class ModelComponentInfoTool extends AbstractAiTool
 {
@@ -45,7 +44,7 @@ class ModelComponentInfoTool extends AbstractAiTool
 
     /**
      * Executes the configured tool and returns its typed outcome.
-     * 
+     *
      * @throws AiToolRuntimeWarning
      * @throws AiToolRuntimeError if the component type is not allowed
      * @param AiTaskHandlerInterface $agent
@@ -76,7 +75,7 @@ class ModelComponentInfoTool extends AbstractAiTool
 
     /**
      * Returns the arguments with the component enum limited to the allowed component types.
-     * 
+     *
      * {@inheritDoc}
      * @see AbstractAiTool::getArguments()
      */
@@ -87,7 +86,7 @@ class ModelComponentInfoTool extends AbstractAiTool
 
     /**
      * Builds the default argument definitions for this tool.
-     * 
+     *
      * @param WorkbenchInterface $workbench
      * @return array<array-key,mixed>
      */

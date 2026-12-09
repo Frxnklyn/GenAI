@@ -33,9 +33,9 @@ use exface\Core\Interfaces\WorkbenchInterface;
  * 
  * ```
  * 
- * Use `allowed_apps` or `allowed_components` to limit the searchable component types - e.g. 
+ * Use `allowed_apps` or `allowed_components` to limit the searchable component types - e.g.
  * `{"allowed_apps": ["axenox.GenAI"]}` for AI agents, skills, tools, and concepts only.
- * 
+ *
  * @author Andrej Kabachnik
  */
 class ModelPrototypeSearchTool extends AbstractAiTool
@@ -83,7 +83,7 @@ class ModelPrototypeSearchTool extends AbstractAiTool
     
     /**
      * Build Markdown Search Result.
-     * 
+     *
      * @param DataSheetInterface $resultSheet
      * @param string $query
      * @param string $component
@@ -128,7 +128,7 @@ MD;
 
     /**
      * Returns the arguments with the component enum limited to the allowed component types.
-     * 
+     *
      * {@inheritDoc}
      * @see AbstractAiTool::getArguments()
      */

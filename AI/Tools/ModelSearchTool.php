@@ -38,12 +38,12 @@ use exface\Core\Interfaces\WorkbenchInterface;
  *
  * ```json
  * {"alias": "axenox.GenAI.ModelSearchTool"}
- * 
+ *
  * ```
- * 
+ *
  * Use `allowed_apps` or `allowed_components` to limit results to certain component types. Without
  * a `component` argument, the search then only returns usages in the allowed component types.
- * 
+ *
  * @author Brooklyn Fraenzschky
  */
 class ModelSearchTool extends AbstractAiTool
@@ -122,7 +122,7 @@ class ModelSearchTool extends AbstractAiTool
 
     /**
      * Returns the arguments with the component enum limited to the allowed component types.
-     * 
+     *
      * {@inheritDoc}
      * @see AbstractAiTool::getArguments()
      */

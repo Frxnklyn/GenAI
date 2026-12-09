@@ -329,10 +329,10 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Loads the persisted model data of a skill (exactly one row) without instantiating its prototype.
-     * 
+     *
      * Used by the component registry to document skills, because instantiating a skill requires
      * the context of a task handler.
-     * 
+     *
      * @throws AiSkillNotFoundError
      * @param AiSkillSelectorInterface $selector
      * @return DataSheetInterface
