@@ -10,6 +10,8 @@ Skills werden in Power UI unter **Administration > AI > AI Skills** verwaltet. E
 
 Skills werden in der Skill-Liste einer Agent-Version zugeordnet. Ihre Instructions werden nach den Agent-Instructions an den System-Prompt angehängt und ihre Tools automatisch bereitgestellt.
 
+Existiert ein zugeordneter Skill nicht mehr, wird er beim Laden eines Agenten oder MCP-Servers übersprungen. Eine als Warnung protokollierte Exception im Serverprotokoll nennt den fehlenden Skill und die betroffene Agent-Version. Andere zugeordnete Skills werden weiterhin geladen.
+
 Die Einbindung verschachtelter Skill-Instructions beschreibt der Abschnitt [Verschachtelte Skills in der Concepts-Dokumentation](../Concepts/index.md#verschachtelte-skills).
 
 ## Skill-Konfiguration

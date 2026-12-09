@@ -54,6 +54,7 @@ use exface\Core\Factories\DataConnectionFactory;
 use exface\Core\Factories\DataSheetFactory;
 use axenox\GenAI\Interfaces\Selectors\AiAgentSelectorInterface;
 use exface\Core\Interfaces\DataSheets\DataSheetInterface;
+use exface\Core\Interfaces\Log\LoggerInterface;
 use exface\Core\Interfaces\Selectors\AliasSelectorInterface;
 use exface\Core\Interfaces\Selectors\PrototypeSelectorInterface;
 use exface\Core\Interfaces\Selectors\SelectorInterface;
@@ -539,6 +540,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
 
     /**
      * Builds the transient skill map consumed by agent prototypes.
+     * Missing skill references are logged as warnings and skipped.
      *
      * @param WorkbenchInterface $workbench
      * @param string $agentVersionUid
@@ -560,6 +562,7 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
             ComparatorDataType::EQUALS
         );
         $dataSheet->getColumns()->addMultiple([
+            'AI_SKILL',
             'AI_SKILL__ALIAS',
             'AI_SKILL__ALIAS_WITH_NS'
         ]);
@@ -574,9 +577,14 @@ abstract class AiFactory extends AbstractSelectableComponentFactory
             $alias = trim((string) ($skillRow['AI_SKILL__ALIAS'] ?? ''));
             $aliasWithNamespace = trim((string) ($skillRow['AI_SKILL__ALIAS_WITH_NS'] ?? ''));
             if ($alias === '' || $aliasWithNamespace === '') {
-                throw new AiSkillNotFoundError(
-                    'Cannot load skills for AI agent version "' . $agentVersionUid . '": invalid skill assignment'
+                $workbench->getLogger()->logException(
+                    new AiSkillNotFoundError(
+                        'Skipping AI skill "' . $skillRow['AI_SKILL'] . '" assigned to AI agent version "'
+                        . $agentVersionUid . '": skill not found or its alias is empty'
+                    ),
+                    LoggerInterface::WARNING
                 );
+                continue;
             }
             if (isset($skills[$alias])) {
                 throw new AiSkillNotFoundError(

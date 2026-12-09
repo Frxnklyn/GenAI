@@ -10,6 +10,8 @@ Skills are managed in Power UI under **Administration > AI > AI Skills**. A skil
 
 Assign skills in the skill list of an agent version. Their instructions are appended to the system prompt after the agent instructions, and their tools are made available automatically.
 
+If an assigned skill no longer exists, it is skipped when loading an agent or MCP server. A warning exception in the server log identifies the missing skill and the affected agent version. Other assigned skills continue to load.
+
 For composing nested skill instructions, see [Nested skills in the Concepts documentation](../Concepts/index.md#nested-skills).
 
 ## Skill configuration
