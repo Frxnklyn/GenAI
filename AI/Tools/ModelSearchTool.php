@@ -1,6 +1,7 @@
 <?php
 namespace axenox\GenAI\AI\Tools;
 
+use axenox\GenAI\AI\Traits\ComponentRestrictionToolTrait;
 use axenox\GenAI\AI\Traits\SearchToolTrait;
 use axenox\GenAI\Common\AbstractAiTool;
 use axenox\GenAI\Common\AiToolResultString;
@@ -40,11 +41,15 @@ use exface\Core\Interfaces\WorkbenchInterface;
  * 
  * ```
  * 
+ * Use `allowed_apps` or `allowed_components` to limit results to certain component types. Without
+ * a `component` argument, the search then only returns usages in the allowed component types.
+ * 
  * @author Brooklyn Fraenzschky
  */
 class ModelSearchTool extends AbstractAiTool
 {
     use SearchToolTrait;
+    use ComponentRestrictionToolTrait;
 
     public const ARG_SEARCH_QUERY = 'search_query';
     public const ARG_COMPONENT = 'component';
@@ -80,7 +85,14 @@ class ModelSearchTool extends AbstractAiTool
             'UXON', $query
         );
         if ($component !== null && $component !== '') {
+            $this->assertComponentAllowed($component, $prompt);
             $sheet->getFilters()->addConditionFromString('COMPONENT', $component, ComparatorDataType::EQUALS);
+        } elseif ($this->isComponentRestricted()) {
+            $allowed = $this->getAllowedComponentKeys();
+            if ($allowed === []) {
+                throw new AiToolRuntimeError($this, $prompt, 'No component types are allowed for this tool.');
+            }
+            $sheet->getFilters()->addConditionFromString('COMPONENT', implode(',', $allowed), ComparatorDataType::IN);
         }
         $sheet->dataRead();
 
@@ -106,6 +118,17 @@ class ModelSearchTool extends AbstractAiTool
         }
         $md = MarkdownDataType::buildMarkdownTableFromArray($rows);
         return $md;
+    }
+
+    /**
+     * Returns the arguments with the component enum limited to the allowed component types.
+     * 
+     * {@inheritDoc}
+     * @see AbstractAiTool::getArguments()
+     */
+    public function getArguments(): array
+    {
+        return $this->restrictComponentArgument(parent::getArguments(), self::ARG_COMPONENT);
     }
 
     /**
