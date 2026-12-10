@@ -2,6 +2,8 @@
     "AGENT.THINKING_TIME_REACHED": "The time limit for this request was reached. Your conversation has been saved. Type \"continue\" to carry on in this chat.",
     "WIDGET.AICHAT.NEW_CAPTION": "New chat",
     "WIDGET.AICHAT.NEW_HINT": "Start a new chat without deleting the current conversation.",
+    "WIDGET.AICHAT.RENAME_CAPTION": "Rename chat",
+    "WIDGET.AICHAT.RENAME_HINT": "Edit the title of the current saved conversation.",
     "WIDGET.AICHAT.CONTINUE_CAPTION": "Load chat",
     "WIDGET.AICHAT.CONTINUE_HINT": "Browse your previous conversations with this agent.",
     "WIDGET.AICHAT.CONTINUE_MSG_COUNT": "Msg.",

@@ -22,7 +22,7 @@ use exface\Core\Interfaces\Actions\ActionInterface;
  * 
  * Set `agent_alias` to choose the agent. Place the chat in a split panel to
  * show it alongside other widgets; the chat follows the width of its pane.
- * The toolbar offers New conversation and Rate by default.
+ * The toolbar lets users start, load, rename and rate conversations by default.
  * Local data writes by tools automatically refresh affected widgets using the standard action-effect
  * mechanism. Pending UI edits are not treated as saved by the agent.
  *
@@ -49,11 +49,13 @@ class AIChat extends InputCustom implements iFillEntireContainer
     private bool $allowToStartNewConversation = true;
     private bool $allowToRateConversation = true;
     private bool $allowToContinueConversation = true;
+    private bool $allowToRenameConversation = true;
     
     private bool $chatButtonsInitialized = false;
     private ?Button $buttonToStartNewConversation = null;
     private ?Button $buttonToContinueConversation = null;
     private ?Button $buttonToRateConversation = null;
+    private ?Button $buttonToRenameConversation = null;
 
     private string $introMessage = '';
     private array $promptSuggestionsWidget = [];
@@ -251,6 +253,9 @@ CSS;
             if ($this->allowToRateConversation) {
                 $this->getToolbarMain()->addButton($this->getButtonToRateConversation());
             }
+            if ($this->allowToRenameConversation) {
+                $this->getToolbarMain()->addButton($this->getButtonToRenameConversation());
+            }
         }
         return parent::hasToolbars();
     }
@@ -393,6 +398,48 @@ JS,
     }
 
     /**
+     * Returns the built-in button that edits the current conversation's title.
+     *
+     * @return Button
+     */
+    public function getButtonToRenameConversation() : Button
+    {
+        if ($this->buttonToRenameConversation === null) {
+            $translator = $this->getWorkbench()->getApp('axenox.GenAI')->getTranslator();
+            $this->buttonToRenameConversation = $this->createConversationButton(new UxonObject([
+                'caption' => $translator->translate('WIDGET.AICHAT.RENAME_CAPTION'),
+                'hint' => $translator->translate('WIDGET.AICHAT.RENAME_HINT'),
+                'icon' => 'pencil',
+                'object_alias' => 'axenox.GenAI.AI_CONVERSATION',
+                'action' => [
+                    'alias' => 'exface.Core.ShowObjectEditDialog',
+                    'prefill_data_refresh' => 'always',
+                    'widget' => [
+                        'widget_type' => 'Dialog',
+                        'maximized' => false,
+                        'maximizable' => false,
+                        'width' => '400px',
+                        'height' => 'auto',
+                        'columns_in_grid' => 1,
+                        'widgets' => [
+                            ['widget_type' => 'InputHidden', 'attribute_alias' => 'UID'],
+                            ['widget_type' => 'Input', 'attribute_alias' => 'TITLE']
+                        ],
+                        'buttons' => [[
+                            'caption' => $this->getWorkbench()->getCoreApp()->getTranslator()
+                                ->translate('ACTION.SHOWOBJECTEDITDIALOG.SAVE_BUTTON'),
+                            'visibility' => WidgetVisibilityDataType::PROMOTED,
+                            'align' => EXF_ALIGN_OPPOSITE,
+                            'action' => ['alias' => 'exface.Core.UpdateData'],
+                        ]],
+                    ]
+                ]
+            ]), 'renameConversation', $this->allowToRenameConversation);
+        }
+        return $this->buttonToRenameConversation;
+    }
+
+    /**
      * Creates a chat button without inserting it into a button group.
      *
      * @param UxonObject $uxon Button configuration.
@@ -420,7 +467,7 @@ JS,
     }
 
     /**
-     * Supplies the active agent to the picker or the conversation UID to the rating dialog.
+     * Supplies the active agent to the picker or the conversation UID to the rate and rename dialogs.
      *
      * {@inheritDoc}
      * @see InputCustom::getScriptToGetData()
@@ -447,8 +494,13 @@ JS,
 })()
 JS;
         }
-        if ($action === null || strcasecmp($action->getAliasWithNamespace(), self::RATE_ACTION) !== 0) {
-            return $action === null ? null : parent::getScriptToGetData($action);
+        if ($action === null) {
+            return null;
+        }
+        $isRenameAction = $this->buttonToRenameConversation !== null
+            && $action->isDefinedInWidget() && $action->getWidgetDefinedIn() === $this->buttonToRenameConversation;
+        if (! $isRenameAction && strcasecmp($action->getAliasWithNamespace(), self::RATE_ACTION) !== 0) {
+            return parent::getScriptToGetData($action);
         }
         $chatId = json_encode($this->getIdOfDeepChat());
         $objectId = json_encode($action->getMetaObject()->getId());
@@ -856,6 +908,22 @@ JS;
     protected function setAllowToRateConversation(bool $value) : AIChat
     {
         $this->allowToRateConversation = $value;
+        return $this;
+    }
+
+    /**
+     * Show the Rename chat button to let users edit the title of a saved conversation.
+     *
+     * @uxon-property allow_to_rename_conversation
+     * @uxon-type boolean
+     * @uxon-default true
+     *
+     * @param bool $value
+     * @return AIChat
+     */
+    protected function setAllowToRenameConversation(bool $value) : AIChat
+    {
+        $this->allowToRenameConversation = $value;
         return $this;
     }
 

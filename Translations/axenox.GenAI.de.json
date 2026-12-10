@@ -2,6 +2,8 @@
     "AGENT.THINKING_TIME_REACHED": "Das Zeitlimit für diese Anfrage wurde erreicht. Ihre Unterhaltung wurde gespeichert. Geben Sie \"continue\" ein, um diesen Chat fortzusetzen.",
     "WIDGET.AICHAT.NEW_CAPTION": "Neuer Chat",
     "WIDGET.AICHAT.NEW_HINT": "Einen neuen Chat starten, ohne die aktuelle Unterhaltung zu löschen.",
+    "WIDGET.AICHAT.RENAME_CAPTION": "Titel bearbeiten",
+    "WIDGET.AICHAT.RENAME_HINT": "Den Titel der aktuellen gespeicherten Unterhaltung bearbeiten.",
     "WIDGET.AICHAT.CONTINUE_CAPTION": "Chat laden",
     "WIDGET.AICHAT.CONTINUE_HINT": "Ihre vorherigen Unterhaltungen mit diesem Agenten anzeigen.",
     "WIDGET.AICHAT.CONTINUE_MSG_COUNT": "Nachr.",

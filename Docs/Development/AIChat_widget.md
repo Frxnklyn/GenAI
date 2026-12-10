@@ -61,13 +61,13 @@ throws can therefore extend observation until request cleanup, causing an extra 
 
 ## Conversation toolbar
 
-The toolbar shows **New chat**, **Load chat** and **Rate** by default. Starting a new chat clears the current chat without deleting the saved conversation. Once the chat has a saved conversation, **Rate** opens its rating dialog. Open it again to edit the saved rating and feedback.
+The toolbar shows **New chat**, **Load chat**, **Rate** and **Rename chat** by default. Starting a new chat clears the current chat without deleting the saved conversation. Once the chat has been saved, use **Rename chat** to change its title in a compact dialog or **Rate** to edit its rating and feedback. The conversation picker and the AI conversation object editor use the same saved title.
 
-Set `allow_to_start_new_conversation`, `allow_to_continue_conversation`, or `allow_to_rate_conversation` to `false` to hide the corresponding button. Use `toolbars` to add other native facade buttons.
+Set `allow_to_start_new_conversation`, `allow_to_continue_conversation`, `allow_to_rate_conversation`, or `allow_to_rename_conversation` to `false` to hide the corresponding button. Use `toolbars` to add other native facade buttons.
 
 The built-in toolbar and conversation picker buttons use the session language for their captions and tooltips. GenAI provides English and German translations.
 
-In PHP, `getButtonToStartNewConversation()`, `getButtonToContinueConversation()`, and `getButtonToRateConversation()` return the same button instances used by the toolbar. Calling a getter does not add the button to the toolbar; the UXON flags still control automatic inclusion.
+In PHP, `getButtonToStartNewConversation()`, `getButtonToContinueConversation()`, `getButtonToRateConversation()`, and `getButtonToRenameConversation()` return the same button instances used by the toolbar. Calling a getter does not add the button to the toolbar; the UXON flags still control automatic inclusion.
 
 ## Resume a saved conversation
 

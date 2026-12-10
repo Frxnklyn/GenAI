@@ -61,13 +61,13 @@ Tracking deshalb bis zum Anfrageende verlängern und eine zusätzliche Aktualisi
 
 ## Symbolleiste
 
-Standardmäßig zeigt die Symbolleiste **Neuer Chat**, **Chat laden** und **Bewerten**. Ein neuer Chat leert den aktuellen Chat, löscht aber nicht die gespeicherte Unterhaltung. Sobald die Unterhaltung gespeichert wurde, öffnet **Bewerten** den Bewertungsdialog. Beim erneuten Öffnen können Benutzer ihre gespeicherte Bewertung und ihr Feedback bearbeiten.
+Standardmäßig zeigt die Symbolleiste **Neuer Chat**, **Chat laden**, **Bewerten** und **Titel bearbeiten**. Ein neuer Chat leert den aktuellen Chat, löscht aber nicht die gespeicherte Unterhaltung. Sobald die Unterhaltung gespeichert wurde, lässt sich ihr Titel über **Titel bearbeiten** in einem kompakten Dialog ändern und ihr Feedback über **Bewerten** bearbeiten. Die Chatauswahl und der Objekteditor für KI-Unterhaltungen verwenden denselben gespeicherten Titel.
 
-Mit `allow_to_start_new_conversation`, `allow_to_continue_conversation` oder `allow_to_rate_conversation` auf `false` lässt sich der jeweilige Button ausblenden. Über `toolbars` lassen sich weitere Standard-Buttons hinzufügen.
+Mit `allow_to_start_new_conversation`, `allow_to_continue_conversation`, `allow_to_rate_conversation` oder `allow_to_rename_conversation` auf `false` lässt sich der jeweilige Button ausblenden. Über `toolbars` lassen sich weitere Standard-Buttons hinzufügen.
 
 Die Beschriftungen und Tooltips der integrierten Buttons in der Symbolleiste und in der Unterhaltungsauswahl folgen der Sitzungssprache. GenAI liefert deutsche und englische Übersetzungen mit.
 
-In PHP liefern `getButtonToStartNewConversation()`, `getButtonToContinueConversation()` und `getButtonToRateConversation()` dieselben Button-Instanzen, die auch die Symbolleiste verwendet. Der Aufruf eines Getters fügt den Button nicht zur Symbolleiste hinzu; dafür gelten weiterhin die UXON-Einstellungen.
+In PHP liefern `getButtonToStartNewConversation()`, `getButtonToContinueConversation()`, `getButtonToRateConversation()` und `getButtonToRenameConversation()` dieselben Button-Instanzen, die auch die Symbolleiste verwendet. Der Aufruf eines Getters fügt den Button nicht zur Symbolleiste hinzu; dafür gelten weiterhin die UXON-Einstellungen.
 
 ## Eine gespeicherte Unterhaltung fortsetzen
 

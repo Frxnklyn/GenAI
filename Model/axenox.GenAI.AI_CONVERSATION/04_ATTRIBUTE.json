@@ -224,7 +224,7 @@
             "LABELFLAG": 1,
             "UIDFLAG": 0,
             "HIDDENFLAG": 0,
-            "EDITABLEFLAG": 0,
+            "EDITABLEFLAG": 1,
             "REQUIREDFLAG": 0,
             "RELATED_OBJ": null,
             "SORTERPOS": null,
